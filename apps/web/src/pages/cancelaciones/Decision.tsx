@@ -1,19 +1,19 @@
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2, Inbox, Phone, Send, Trash2, Undo2, UserRound, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FolderOpen, Phone, Send, Trash2, Undo2, UserRound, XCircle } from "lucide-react";
 import { avisar, confirmar } from "@/components/feedback";
 import { S } from "../administracion/ui";
 import { ANTICIPACION, MOTIVOS, api, fechaAr, fechaHora, fechaLarga, resumenDias, type Solicitud } from "./api";
 import { AnticipacionPill, EstadoPill, UrgenciaPill, type Puede } from "./compartido";
 
-// Lo que hace Dirección Médica con cada solicitud: tomarla, aceptarla (pasa sola a Central de Turnos) o rechazarla.
-// Lo usan las tarjetas de la bandeja y el detalle, para que sea el mismo botón en los dos lados.
+// Cancelaciones Médicos (quien recibe los pedidos): analizar → aceptar o rechazar → enviar a Central de Turnos con una
+// nota interna. Lo usan las tarjetas de la bandeja y el detalle, para que sean los mismos botones en los dos lados.
 
-/** Si Central de Turnos la devolvió (y desde entonces nadie la resolvió), el motivo. */
+/** Si Central de Turnos la devolvió (y desde entonces nadie la volvió a decidir), el motivo. */
 export function devueltaPorCentral(s: Solicitud): string | null {
   for (let i = s.eventos.length - 1; i >= 0; i--) {
     const e = s.eventos[i];
     if (e.accion === "devuelta") return e.detalle || "Sin motivo";
-    if (e.accion === "aceptada" || e.accion === "rechazada" || e.accion === "reabierta") return null;
+    if (["aceptada", "rechazada", "reabierta", "enviada"].includes(e.accion)) return null;
   }
   return null;
 }
@@ -37,25 +37,33 @@ export async function eliminarSolicitud(s: Solicitud): Promise<boolean> {
   }
 }
 
-/** Botones de Dirección Médica + el formulario corto para aceptar / rechazar. */
-export function PanelDecision({ s, puede, onHecho, alineado = "end" }: { s: Solicitud; puede: Puede; onHecho: (s: Solicitud) => void; alineado?: "start" | "end" }) {
+/** POST a una acción de la solicitud con aviso; devuelve la solicitud actualizada o null si falló. */
+export async function accionSolicitud(base: string, id: number, url: string, body: unknown, ok?: string): Promise<Solicitud | null> {
+  try {
+    const r = await api<Solicitud>(`${base}/${id}${url}`, { method: "POST", body });
+    if (ok) avisar(ok);
+    return r;
+  } catch (err) {
+    avisar((err as Error).message, "error");
+    return null;
+  }
+}
+
+/** Paso 3: aceptar o rechazar. */
+export function PanelDecision({ s, onHecho, alineado = "end" }: { s: Solicitud; onHecho: (s: Solicitud) => void; alineado?: "start" | "end" }) {
   const [decidir, setDecidir] = useState<"aceptada" | "rechazada" | null>(null);
   const [respuesta, setRespuesta] = useState("");
   const [ocupado, setOcupado] = useState(false);
-  if (!puede.resolver || (s.estado !== "pendiente" && s.estado !== "en_analisis")) return null;
 
-  const enviar = async (url: string, body: unknown, ok: string) => {
+  const resolver = async () => {
     setOcupado(true);
-    try {
-      const r = await api<Solicitud>(`/api/cancelaciones/${s.id}${url}`, { method: "POST", body });
-      avisar(ok);
+    const acepta = decidir === "aceptada";
+    const r = await accionSolicitud("/api/cancelaciones", s.id, "/resolver", { decision: decidir, respuesta }, acepta ? `${s.numero} aceptada. Ahora enviala a Central de Turnos.` : `${s.numero} rechazada: el médico ve el motivo.`);
+    setOcupado(false);
+    if (r) {
       setDecidir(null);
       setRespuesta("");
       onHecho(r);
-    } catch (err) {
-      avisar((err as Error).message, "error");
-    } finally {
-      setOcupado(false);
     }
   };
 
@@ -63,50 +71,82 @@ export function PanelDecision({ s, puede, onHecho, alineado = "end" }: { s: Soli
     const acepta = decidir === "aceptada";
     return (
       <div className={`can-decidir ${acepta ? "acepta" : "rechaza"}`}>
-        <strong>{acepta ? "Aceptar y enviar a Central de Turnos" : "Rechazar la solicitud"}</strong>
-        {acepta && <span style={S.small}>Pasa sola a la solapa Central de Turnos para que cancelen la agenda. El médico ve que fue aceptada.</span>}
+        <strong>{acepta ? "Aceptar la solicitud" : "Rechazar la solicitud"}</strong>
+        <span style={S.small}>{acepta ? "Después la enviás a Central de Turnos con una nota interna." : "La solicitud se cierra y el médico ve el motivo al consultar su trámite."}</span>
         <label style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-          <span className="field-label">{acepta ? "Mensaje para el médico y Central (opcional)" : "Motivo del rechazo (lo ve el médico)"}</span>
-          <textarea value={respuesta} onChange={(e) => setRespuesta(e.target.value)} rows={2} maxLength={1500} autoFocus placeholder={acepta ? "Ej.: Avisar a los pacientes y ofrecer turno con el Dr. Paz." : "Ej.: No hay quién cubra la agenda en esas fechas."} />
+          <span className="field-label">{acepta ? "Mensaje para el médico (opcional)" : "Motivo del rechazo (lo ve el médico)"}</span>
+          <textarea value={respuesta} onChange={(e) => setRespuesta(e.target.value)} rows={2} maxLength={1500} autoFocus placeholder={acepta ? "Ej.: Aceptada. Se avisará a los pacientes." : "Ej.: No hay quién cubra la agenda en esas fechas."} />
         </label>
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
           <button type="button" className="btn btn-quiet" onClick={() => setDecidir(null)}>Volver</button>
-          <button
-            type="button"
-            className={acepta ? "btn btn-primary" : "btn btn-danger"}
-            disabled={ocupado || (!acepta && respuesta.trim().length < 3)}
-            onClick={() => void enviar("/resolver", { decision: decidir, respuesta }, acepta ? `${s.numero} aceptada: pasó a Central de Turnos.` : `${s.numero} rechazada.`)}
-          >
-            {acepta ? <><Send size={15} /> Aceptar y enviar</> : <><XCircle size={15} /> Rechazar</>}
+          <button type="button" className={acepta ? "btn btn-primary" : "btn btn-danger"} disabled={ocupado || (!acepta && respuesta.trim().length < 3)} onClick={() => void resolver()}>
+            {acepta ? <><CheckCircle2 size={15} /> Confirmar: aceptar</> : <><XCircle size={15} /> Confirmar: rechazar</>}
           </button>
         </div>
       </div>
     );
   }
-
   return (
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: alineado === "end" ? "flex-end" : "flex-start" }}>
-      {s.estado === "pendiente" && (
-        <button type="button" className="btn btn-quiet" disabled={ocupado} onClick={() => void enviar("/analisis", {}, `${s.numero} quedó en análisis.`)} title="Para que el resto sepa que alguien ya la está viendo">
-          <Inbox size={15} /> Tomar para análisis
-        </button>
-      )}
-      <button type="button" className="btn btn-quiet" disabled={ocupado} onClick={() => setDecidir("rechazada")} style={{ color: "#b91c1c" }}>
+      <button type="button" className="btn btn-quiet" onClick={() => setDecidir("rechazada")} style={{ color: "#b91c1c" }}>
         <XCircle size={15} /> Rechazar
       </button>
-      <button type="button" className="btn btn-primary" disabled={ocupado} onClick={() => setDecidir("aceptada")}>
-        <CheckCircle2 size={15} /> Aceptar y enviar a Central
+      <button type="button" className="btn btn-primary" onClick={() => setDecidir("aceptada")}>
+        <CheckCircle2 size={15} /> Aceptar
       </button>
     </div>
   );
 }
 
-/** Tarjeta de la bandeja de Dirección Médica: todo lo necesario para decidir sin abrir el detalle. */
+/** Paso 4: enviar la aceptada a Central de Turnos con una nota interna (no la ve el médico). */
+export function PanelEnvio({ s, onHecho, abierto = false }: { s: Solicitud; onHecho: (s: Solicitud) => void; abierto?: boolean }) {
+  const [ver, setVer] = useState(abierto);
+  const [nota, setNota] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+
+  const enviar = async () => {
+    setOcupado(true);
+    const r = await accionSolicitud("/api/cancelaciones", s.id, "/enviar", { nota }, `${s.numero} enviada a Central de Turnos.`);
+    setOcupado(false);
+    if (r) {
+      setNota("");
+      onHecho(r);
+    }
+  };
+
+  if (!ver) {
+    return (
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <button type="button" className="btn btn-primary" onClick={() => setVer(true)}>
+          <Send size={15} /> Enviar a Central de Turnos
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="can-decidir envio">
+      <strong>Enviar a Central de Turnos</strong>
+      <span style={S.small}>Le aparece a Central como «por cancelar», con esta nota. El médico no la ve.</span>
+      <label style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+        <span className="field-label">Nota interna para Central (opcional)</span>
+        <textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={2} maxLength={1500} autoFocus placeholder="Ej.: Ofrecer a los pacientes turno con el Dr. Paz. Prioridad: empieza el lunes." />
+      </label>
+      <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+        {!abierto && <button type="button" className="btn btn-quiet" onClick={() => setVer(false)}>Volver</button>}
+        <button type="button" className="btn btn-primary" disabled={ocupado} onClick={() => void enviar()}>
+          <Send size={15} /> Enviar
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Tarjeta de la bandeja: todo lo necesario para trabajar la solicitud, con el botón del paso en que está. */
 export function TarjetaSolicitud({ s, puede, onAbrir, onCambio }: { s: Solicitud; puede: Puede; onAbrir: (id: number) => void; onCambio: () => void }) {
   const devuelta = devueltaPorCentral(s);
   const motivoMeta = MOTIVOS.find((m) => m.key === s.motivo);
   return (
-    <article className={`can-tarjeta${s.excepcional ? " excepcional" : ""} etapa-${s.estado}`}>
+    <article className={`can-tarjeta etapa-${s.estado}${s.excepcional ? " excepcional" : ""}`}>
       <header className="can-tarjeta-cab">
         <div style={{ minWidth: 0 }}>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -133,12 +173,18 @@ export function TarjetaSolicitud({ s, puede, onAbrir, onCambio }: { s: Solicitud
           <div><strong>Central de Turnos la devolvió:</strong> {devuelta}</div>
         </div>
       )}
-      {s.excepcional && (
+      {s.excepcional && (s.estado === "pendiente" || s.estado === "en_analisis") && (
         <div className="can-aviso excepcional">
           <AlertTriangle size={16} style={{ flex: "0 0 auto" }} />
           <div>
             <strong>Excepcional ({s.anticipacionHabiles} de {ANTICIPACION} días hábiles).</strong> {s.justificacion}
           </div>
+        </div>
+      )}
+      {s.estado === "aceptada" && (
+        <div className="can-aviso aceptada">
+          <CheckCircle2 size={16} style={{ flex: "0 0 auto" }} />
+          <div><strong>Aceptada por {s.resueltoPor}</strong> · {fechaHora(s.resueltoAt)}. Falta enviarla a Central de Turnos.{s.respuesta ? ` Mensaje al médico: «${s.respuesta}»` : ""}</div>
         </div>
       )}
 
@@ -182,7 +228,19 @@ export function TarjetaSolicitud({ s, puede, onAbrir, onCambio }: { s: Solicitud
           </button>
         )}
         <div style={{ flex: "1 1 320px" }}>
-          {puede.resolver ? <PanelDecision s={s} puede={puede} onHecho={onCambio} /> : <div style={{ ...S.small, textAlign: "right" }}>La acepta o rechaza Dirección Médica.</div>}
+          {!puede.resolver ? (
+            <div style={{ ...S.small, textAlign: "right" }}>Tu permiso es solo para ver.</div>
+          ) : s.estado === "pendiente" ? (
+            <div style={{ display: "flex", justifyContent: "flex-end" }}>
+              <button type="button" className="btn btn-primary" onClick={() => onAbrir(s.id)}>
+                <FolderOpen size={15} /> Abrir y analizar
+              </button>
+            </div>
+          ) : s.estado === "en_analisis" ? (
+            <PanelDecision s={s} onHecho={onCambio} />
+          ) : s.estado === "aceptada" ? (
+            <PanelEnvio s={s} onHecho={onCambio} />
+          ) : null}
         </div>
       </footer>
     </article>

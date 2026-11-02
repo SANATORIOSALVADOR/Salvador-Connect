@@ -68,12 +68,23 @@ export const MODULES: { key: string; label: string; grupo: Grupo; descripcion: s
     key: "cancelaciones",
     label: "Cancelaciones Médicos",
     grupo: "medical",
-    descripcion: "Pedidos de cancelación de agenda de consultorio que envían los médicos por QR.",
+    descripcion: "Recibe los pedidos de cancelación de agenda que envían los médicos por QR: los analiza, acepta o rechaza y envía los aceptados a Central de Turnos.",
     levels: ["ver", "editar", "total"],
     can: {
       ver: "Ver las solicitudes de cancelación de agenda de los médicos.",
-      editar: "Además: analizar, aceptar o rechazar solicitudes.",
-      total: "Además: eliminar solicitudes.",
+      editar: "Además: analizar, aceptar o rechazar y enviar a Central de Turnos con una nota interna.",
+      total: "Además: eliminar solicitudes (mal cargadas o duplicadas).",
+    },
+  },
+  {
+    key: "turnos",
+    label: "Central de Turnos",
+    grupo: "medical",
+    descripcion: "Recibe las cancelaciones aceptadas, cancela la agenda en el sistema de agendas y confirma que quedó cancelada.",
+    levels: ["ver", "editar"],
+    can: {
+      ver: "Ver las agendas por cancelar y las ya confirmadas.",
+      editar: "Además: confirmar que la agenda quedó cancelada, deshacer o devolver a Cancelaciones Médicos.",
     },
   },
   {
@@ -132,9 +143,13 @@ export const ACCIONES: Record<string, { key: string; label: string; nivel: Level
   cancelaciones: [
     { key: "ver", label: "Ver las solicitudes de cancelación y su detalle", nivel: "ver" },
     { key: "exportar", label: "Exportar a Excel", nivel: "ver" },
-    { key: "central", label: "Central de Turnos: marcar agendas como canceladas", nivel: "editar" },
-    { key: "resolver", label: "Dirección Médica: analizar, aceptar o rechazar solicitudes", nivel: "editar" },
+    { key: "resolver", label: "Analizar, aceptar o rechazar y enviar a Central de Turnos", nivel: "editar" },
     { key: "eliminar", label: "Eliminar solicitudes", nivel: "total" },
+  ],
+  turnos: [
+    { key: "ver", label: "Ver las agendas por cancelar y las confirmadas", nivel: "ver" },
+    { key: "exportar", label: "Exportar a Excel", nivel: "ver" },
+    { key: "cancelar", label: "Confirmar agendas canceladas, deshacer o devolver", nivel: "editar" },
   ],
   inventario: [
     { key: "ver", label: "Ver equipos, su historia y el registro de controles", nivel: "ver" },

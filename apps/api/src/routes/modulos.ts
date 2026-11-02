@@ -12,6 +12,7 @@ const NOMBRE: Record<string, string> = {
   administracion: "Administración",
   guardias: "Guardias Médicas",
   cancelaciones: "Cancelaciones Médicos",
+  turnos: "Central de Turnos",
   inventario: "Inventario",
   instructivos: "Instructivos",
   liquidacion: "Liquidación",

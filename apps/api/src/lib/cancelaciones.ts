@@ -18,17 +18,23 @@ export const MOTIVO_LABEL: Record<Motivo, string> = {
 /** Motivos que llevan constancia (inscripción al congreso / certificado médico) a presentar en Dirección Médica. */
 export const PIDE_CONSTANCIA: Motivo[] = ["formacion", "licencia"];
 
-/** aceptada = enviada a Central de Turnos; agenda_cancelada = Central ya la canceló en el sistema de agendas. */
-export const ESTADOS = ["pendiente", "en_analisis", "aceptada", "agenda_cancelada", "rechazada", "anulada"] as const;
+/**
+ * Circuito: pendiente (nueva) → en_analisis → aceptada (decidida, falta enviarla) → en_central (enviada a Central de
+ * Turnos con una nota interna) → agenda_cancelada (Central confirmó). rechazada / anulada cierran sin cancelar.
+ */
+export const ESTADOS = ["pendiente", "en_analisis", "aceptada", "en_central", "agenda_cancelada", "rechazada", "anulada"] as const;
 export type Estado = (typeof ESTADOS)[number];
 export const ESTADO_LABEL: Record<Estado, string> = {
-  pendiente: "Pendiente",
+  pendiente: "Nueva",
   en_analisis: "En análisis",
-  aceptada: "Aceptada · en Central de Turnos",
+  aceptada: "Aceptada · falta enviar a Central",
+  en_central: "En Central de Turnos",
   agenda_cancelada: "Agenda cancelada",
   rechazada: "Rechazada",
   anulada: "Anulada por el médico",
 };
+/** Las que ve Central de Turnos. */
+export const ESTADOS_CENTRAL: Estado[] = ["en_central", "agenda_cancelada"];
 
 /** Número de trámite que ve el médico: CAN-0007. */
 export function numeroTramite(id: number): string {
@@ -65,23 +71,28 @@ export async function primerDiaSinExcepcion(hoy: string, fer = new Feriados()): 
   return addDaysIso(d, 1);
 }
 
-/** Para la campanita y el Inicio: solicitudes abiertas, cuántas son excepcionales y cuántas esperan a Central de Turnos. */
+/** Para la campanita y el Inicio de cada lado (Cancelaciones Médicos y Central de Turnos). */
 export async function resumenCancelaciones() {
   try {
+    const t = medCancelacionesTable;
+    const hoy = hoyIso();
     const [r] = await db
       .select({
-        pendientes: sql<number>`count(*) filter (where ${medCancelacionesTable.estado} = 'pendiente')::int`,
-        enAnalisis: sql<number>`count(*) filter (where ${medCancelacionesTable.estado} = 'en_analisis')::int`,
-        excepcionales: sql<number>`count(*) filter (where ${medCancelacionesTable.estado} in ('pendiente','en_analisis') and ${medCancelacionesTable.excepcional})::int`,
-        porCancelar: sql<number>`count(*) filter (where ${medCancelacionesTable.estado} = 'aceptada')::int`,
+        pendientes: sql<number>`count(*) filter (where ${t.estado} = 'pendiente')::int`,
+        enAnalisis: sql<number>`count(*) filter (where ${t.estado} = 'en_analisis')::int`,
+        excepcionales: sql<number>`count(*) filter (where ${t.estado} in ('pendiente','en_analisis') and ${t.excepcional})::int`,
+        porEnviar: sql<number>`count(*) filter (where ${t.estado} = 'aceptada')::int`,
+        porCancelar: sql<number>`count(*) filter (where ${t.estado} = 'en_central')::int`,
         // Agendas por cancelar que empiezan en los próximos 3 días (o ya empezaron).
-        urgentesCentral: sql<number>`count(*) filter (where ${medCancelacionesTable.estado} = 'aceptada' and ${medCancelacionesTable.fechaDesde} <= ${addDaysIso(hoyIso(), 3)})::int`,
+        urgentesCentral: sql<number>`count(*) filter (where ${t.estado} = 'en_central' and ${t.fechaDesde} <= ${addDaysIso(hoy, 3)})::int`,
+        // Confirmadas por Central en los últimos 3 días (aviso a Cancelaciones Médicos).
+        confirmadas: sql<number>`count(*) filter (where ${t.estado} = 'agenda_cancelada' and ${t.agendaCanceladaAt} >= now() - interval '3 days')::int`,
+        ultimaConfirmada: sql<string | null>`max(${t.agendaCanceladaAt}) filter (where ${t.estado} = 'agenda_cancelada')`,
       })
-      .from(medCancelacionesTable);
+      .from(t);
     return r ?? null;
   } catch (err) {
     console.error("[cancelaciones resumen]", err);
     return null;
   }
 }
-

@@ -41,9 +41,13 @@ export const ACCIONES: Record<string, Accion[]> = {
   cancelaciones: [
     { key: "ver", nivel: "ver" }, // bandeja de solicitudes y su detalle
     { key: "exportar", nivel: "ver" },
-    { key: "central", nivel: "editar" }, // Central de Turnos: marcar la agenda como cancelada en el sistema de agendas
-    { key: "resolver", nivel: "editar" }, // tomar en análisis, aceptar o rechazar
+    { key: "resolver", nivel: "editar" }, // analizar, aceptar o rechazar y enviar a Central de Turnos
     { key: "eliminar", nivel: "total" },
+  ],
+  turnos: [
+    { key: "ver", nivel: "ver" }, // agendas por cancelar y las ya confirmadas
+    { key: "exportar", nivel: "ver" },
+    { key: "cancelar", nivel: "editar" }, // confirmar la agenda cancelada, deshacer, devolver a Cancelaciones y notas
   ],
   instructivos: [
     { key: "ver", nivel: "ver" },

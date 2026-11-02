@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { Archive, CalendarDays, CalendarX2, ClipboardList, FileText, LayoutDashboard, PackageOpen, type LucideIcon } from "lucide-react";
+import { Archive, CalendarDays, CalendarX2, ClipboardList, FileText, LayoutDashboard, PackageOpen, PhoneCall, type LucideIcon } from "lucide-react";
 import { LEVEL_COLOR, LEVEL_LABEL, type Level } from "@/lib/permisos";
 import { iniciales } from "./api";
 
@@ -10,6 +10,7 @@ export const ICONO_MODULO: Record<string, LucideIcon> = {
   administracion: ClipboardList,
   guardias: CalendarDays,
   cancelaciones: CalendarX2,
+  turnos: PhoneCall,
   inventario: PackageOpen,
   instructivos: Archive,
   liquidacion: FileText,

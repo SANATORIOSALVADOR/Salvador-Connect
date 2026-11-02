@@ -21,7 +21,7 @@ const router: IRouter = Router();
 const ESTADO = process.env.ESTADO_PATH || "/estado";
 
 type Nivel = "alta" | "media" | "baja";
-type Urgente = { nivel: Nivel; modulo: "administracion" | "guardias" | "cancelaciones" | "inventario" | "sistema"; titulo: string; detalle: string; link: string; fecha?: string };
+type Urgente = { nivel: Nivel; modulo: "administracion" | "guardias" | "cancelaciones" | "turnos" | "inventario" | "sistema"; titulo: string; detalle: string; link: string; fecha?: string };
 
 /** "1.250.000,50" / "1250000.50" → número (NaN si no hay). Igual que en la web. */
 function parseMonto(txt: string): number {
@@ -259,13 +259,16 @@ router.get("/inicio", requireAuth, async (req, res): Promise<void> => {
     }
 
     // ----- Medical → Cancelaciones de agenda sin resolver -----
-    if (hasModule(user, "cancelaciones")) {
+    if (hasModule(user, "cancelaciones") || hasModule(user, "turnos")) {
       const c = await resumenCancelaciones();
       if (c) {
         out.cancelaciones = c;
-        const abiertas = c.pendientes + c.enAnalisis;
-        if (abiertas) urgente.push({ nivel: c.excepcionales ? "alta" : "media", modulo: "cancelaciones", titulo: abiertas === 1 ? "1 cancelación de agenda sin resolver" : `${abiertas} cancelaciones de agenda sin resolver`, detalle: c.excepcionales ? `${c.excepcionales} con menos de 15 días hábiles de anticipación` : "Analizalas en Medical → Cancelaciones Médicos", link: "/cancelaciones" });
-        if (c.porCancelar && can(user, "cancelaciones", "central")) urgente.push({ nivel: c.urgentesCentral ? "alta" : "media", modulo: "cancelaciones", titulo: c.porCancelar === 1 ? "1 agenda para cancelar en Central de Turnos" : `${c.porCancelar} agendas para cancelar en Central de Turnos`, detalle: c.urgentesCentral ? `${c.urgentesCentral} empieza${c.urgentesCentral === 1 ? "" : "n"} en los próximos 3 días` : "Aceptadas por Dirección Médica", link: "/cancelaciones?vista=central" });
+        if (hasModule(user, "cancelaciones")) {
+          if (c.pendientes) urgente.push({ nivel: "alta", modulo: "cancelaciones", titulo: c.pendientes === 1 ? "1 solicitud de cancelación de agenda nueva" : `${c.pendientes} solicitudes de cancelación de agenda nuevas`, detalle: c.excepcionales ? `${c.excepcionales} con menos de 15 días hábiles de anticipación` : "Abrilas para analizarlas", link: "/cancelaciones?estado=pendiente" });
+          if (c.enAnalisis) urgente.push({ nivel: "media", modulo: "cancelaciones", titulo: c.enAnalisis === 1 ? "1 solicitud en análisis sin decidir" : `${c.enAnalisis} solicitudes en análisis sin decidir`, detalle: "Aceptalas o rechazalas", link: "/cancelaciones?estado=en_analisis" });
+          if (c.porEnviar) urgente.push({ nivel: "media", modulo: "cancelaciones", titulo: c.porEnviar === 1 ? "1 aceptada sin enviar a Central de Turnos" : `${c.porEnviar} aceptadas sin enviar a Central de Turnos`, detalle: "Enviala con una nota interna", link: "/cancelaciones?estado=aceptada" });
+        }
+        if (hasModule(user, "turnos") && c.porCancelar) urgente.push({ nivel: c.urgentesCentral ? "alta" : "media", modulo: "turnos", titulo: c.porCancelar === 1 ? "1 agenda pendiente de cancelar" : `${c.porCancelar} agendas pendientes de cancelar`, detalle: c.urgentesCentral ? `${c.urgentesCentral} empieza${c.urgentesCentral === 1 ? "" : "n"} en los próximos 3 días` : "Cancelalas y confirmalo en Central de Turnos", link: "/turnos" });
       }
     }
 

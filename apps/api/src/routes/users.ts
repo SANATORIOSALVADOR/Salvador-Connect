@@ -242,6 +242,7 @@ async function serializeUsers(ids?: number[]) {
 
 const MODULO_LABEL: Record<string, string> = {
   cancelaciones: "Cancelaciones Médicos",
+  turnos: "Central de Turnos",
   dashboard: "Inicio",
   administracion: "Administración",
   guardias: "Guardias Médicas",

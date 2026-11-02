@@ -23,13 +23,14 @@ Nombre en UI: **Sanatorio del Salvador** (nunca “Sanatorio Salvador” ni solo
 |--------|--------|--------|
 | **Administración** | Activo / prioritario | Agenda, fiscal (calendario oficial + estimadas), cheques, documentos, tareas, recurrentes, contactos |
 | **Medical → Guardias Médicas** | Activo / prioritario | Grupo «Medical» del menú (con Cancelaciones Médicos). Calendario + carga; campos: Sector, Fecha, Inicio, Fin, Modalidad (activa/pasiva). Sin “turno” ni “tipo” |
-| **Medical → Cancelaciones Médicos** | Activo | Pedidos de cancelación de agenda de consultorio por QR (formulario público `/cancelar-agenda`, número de trámite CAN-0001 + DNI), regla de 15 días hábiles (menos = excepcional con justificación), bandeja de Dirección Médica para aceptar / rechazar; solapa **Central de Turnos** (las aceptadas → «agenda cancelada») e Historial. Sin adjuntos. Skill `.claude/skills/cancelaciones/SKILL.md` |
+| **Medical → Cancelaciones Médicos** | Activo | Pedidos de cancelación de agenda de consultorio por QR (formulario público `/cancelar-agenda`, trámite CAN-0001 + DNI), regla de 15 días hábiles. Quien recibe: nueva → análisis → aceptar / rechazar → **enviar a Central con nota interna**. Sin adjuntos. Skill `.claude/skills/cancelaciones/SKILL.md` |
+| **Medical → Central de Turnos** | Activo | Módulo propio (`turnos`, ruta `/turnos`): recibe las enviadas, cancela la agenda en el sistema de agendas y **confirma**; puede devolver. Misma skill |
 | **Configuración** | Activo (rediseñada oct-2026) | Menú lateral: **Accesos** (Personas con ficha y alta guiada, Perfiles, Matriz de accesos) · **Estructura** (Sectores, Módulos: activar/desactivar para todos) · Etiquetas de Guardias · **Sistema** (Apariencia, Auditoría). Código en `apps/web/src/pages/configuracion/`. Solo superadmin |
 | **Inventario** | Activo | Equipos por planta/sector (PLANTA, SECTOR, RUBRO, TIPO, DESCRIPCION, MARCA, CODIGO DE SERIE), registro de controles / fallas / reparaciones, plan de controles, importar / exportar Excel. Skill `.claude/skills/inventario/SKILL.md` |
 | **Instructivos** | **Próximamente**; código viejo en `pages/Instructivos.tsx` | No ampliar hasta pedido |
 | **Liquidación** | **Próximamente** | No implementar lógica |
 
-**Definidos en uso real hoy:** Administración + Guardias Médicas + Cancelaciones Médicos + Inventario + Usuarios/Config.
+**Definidos en uso real hoy:** Administración + Guardias Médicas + Cancelaciones Médicos + Central de Turnos + Inventario + Usuarios/Config.
 
 ---
 

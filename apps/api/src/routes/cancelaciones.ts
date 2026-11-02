@@ -15,6 +15,7 @@ import {
   PIDE_CONSTANCIA,
   primerDiaSinExcepcion,
   resumenCancelaciones,
+  ESTADOS_CENTRAL,
   type Estado,
   type Motivo,
 } from "../lib/cancelaciones";
@@ -22,9 +23,10 @@ import {
 // Medical → Cancelaciones Médicos.
 //  - /publico/cancelaciones: formulario que el médico abre con el QR (sin usuario; solo red interna).
 //    Pide el pedido y deja consultarlo con número de trámite + DNI.
-//  - /cancelaciones: bandeja del personal con acceso al módulo (analizar, aceptar, rechazar).
-//  - Una aceptada pasa sola a la solapa «Central de Turnos», donde el personal de turnos la marca como
-//    «agenda cancelada» cuando la cancela en el sistema de agendas (acción "central").
+//  - /cancelaciones (módulo «cancelaciones»): quien recibe los pedidos los analiza, acepta o rechaza y envía las
+//    aceptadas a Central de Turnos con una nota interna.
+//  - /turnos (módulo «turnos», Central de Turnos): cancela la agenda en el sistema de agendas y lo confirma
+//    (o la devuelve si no se puede).
 
 const router: IRouter = Router();
 
@@ -73,7 +75,7 @@ function vistaPublica(f: Fila) {
   return {
     numero: numeroTramite(f.id),
     estado: f.estado,
-    estadoLabel: f.estado === "aceptada" ? "Aceptada" : f.estado === "agenda_cancelada" ? "Aceptada · agenda cancelada" : (ESTADO_LABEL[f.estado as Estado] ?? f.estado),
+    estadoLabel: f.estado === "aceptada" || f.estado === "en_central" ? "Aceptada" : f.estado === "agenda_cancelada" ? "Aceptada · agenda cancelada" : (ESTADO_LABEL[f.estado as Estado] ?? f.estado),
     prestador: f.prestador,
     servicio: f.servicio,
     motivo: f.motivo,
@@ -84,7 +86,7 @@ function vistaPublica(f: Fila) {
     anticipacionHabiles: f.anticipacionHabiles,
     pideConstancia: PIDE_CONSTANCIA.includes(f.motivo as Motivo),
     constanciaRecibida: f.constanciaRecibida,
-    respuesta: f.estado === "aceptada" || f.estado === "agenda_cancelada" || f.estado === "rechazada" ? f.respuesta : "",
+    respuesta: ["aceptada", "en_central", "agenda_cancelada", "rechazada"].includes(f.estado) ? f.respuesta : "",
     resueltoAt: f.resueltoAt,
     createdAt: f.createdAt,
   };
@@ -277,203 +279,207 @@ router.post("/publico/cancelaciones/:numero/anular", limiteConsulta, async (req,
 });
 
 // =====================================================================
-// Bandeja del personal
+// Personal: Cancelaciones Médicos (/cancelaciones) y Central de Turnos (/turnos)
 // =====================================================================
 
-router.use("/cancelaciones", requireAuth, requireModuleAccess("cancelaciones", { porRuta: true }));
+type Modulo = "cancelaciones" | "turnos";
 
-router.get("/cancelaciones", async (req, res): Promise<void> => {
-  try {
-    const conds: SQL[] = [];
-    const estado = String(req.query.estado ?? "");
-    if ((ESTADOS as readonly string[]).includes(estado)) conds.push(eq(medCancelacionesTable.estado, estado));
-    else if (estado === "abiertas") conds.push(inArray(medCancelacionesTable.estado, ["pendiente", "en_analisis"]));
-    else if (estado === "central") conds.push(inArray(medCancelacionesTable.estado, ["aceptada", "agenda_cancelada"]));
-    const motivo = String(req.query.motivo ?? "");
-    if ((MOTIVOS as readonly string[]).includes(motivo)) conds.push(eq(medCancelacionesTable.motivo, motivo));
-    const servicio = limpio(req.query.servicio, 120);
-    if (servicio) conds.push(ilike(medCancelacionesTable.servicio, servicio));
-    const q = limpio(req.query.q, 80);
-    if (q) {
-      const like = `%${q}%`;
-      const id = idDeNumero(q);
-      conds.push(
-        or(
-          ilike(medCancelacionesTable.prestador, like),
-          ilike(medCancelacionesTable.servicio, like),
-          ilike(medCancelacionesTable.matricula, like),
-          ilike(medCancelacionesTable.dni, like),
-          ...(id ? [eq(medCancelacionesTable.id, id)] : []),
-        )!,
-      );
-    }
-    // Período: solicitudes con algún día a cancelar dentro del rango.
-    const desde = fechaValida(req.query.desde);
-    const hasta = fechaValida(req.query.hasta);
-    if (desde) conds.push(gte(medCancelacionesTable.fechaHasta, desde));
-    if (hasta) conds.push(lte(medCancelacionesTable.fechaDesde, hasta));
-    if (req.query.excepcional === "1") conds.push(eq(medCancelacionesTable.excepcional, true));
-
-    const filas = await db
-      .select()
-      .from(medCancelacionesTable)
-      .where(conds.length ? and(...conds) : undefined)
-      .orderBy(desc(medCancelacionesTable.createdAt))
-      .limit(1000);
-    const cuenta = await db
-      .select({ estado: medCancelacionesTable.estado, n: sql<number>`count(*)::int` })
-      .from(medCancelacionesTable)
-      .groupBy(medCancelacionesTable.estado);
-    const porEstado = Object.fromEntries(ESTADOS.map((e) => [e, 0])) as Record<Estado, number>;
-    for (const c of cuenta) if (c.estado in porEstado) porEstado[c.estado as Estado] = c.n;
-    res.json({ filas: filas.map(vistaInterna), porEstado, resumen: await resumenCancelaciones(), anticipacionMinima: ANTICIPACION_MINIMA });
-  } catch (err) {
-    console.error("[cancelaciones lista]", err);
-    res.status(500).json({ message: "No se pudieron listar las solicitudes." });
+/** Filtros de lista comunes a los dos lados. */
+function condiciones(req: Request, base: SQL[] = []): SQL[] {
+  const t = medCancelacionesTable;
+  const conds = [...base];
+  const estado = String(req.query.estado ?? "");
+  if ((ESTADOS as readonly string[]).includes(estado)) conds.push(eq(t.estado, estado));
+  else if (estado === "abiertas") conds.push(inArray(t.estado, ["pendiente", "en_analisis"]));
+  else if (estado === "trabajo") conds.push(inArray(t.estado, ["pendiente", "en_analisis", "aceptada"]));
+  else if (estado === "central") conds.push(inArray(t.estado, ESTADOS_CENTRAL));
+  const motivo = String(req.query.motivo ?? "");
+  if ((MOTIVOS as readonly string[]).includes(motivo)) conds.push(eq(t.motivo, motivo));
+  const servicio = limpio(req.query.servicio, 120);
+  if (servicio) conds.push(ilike(t.servicio, servicio));
+  const q = limpio(req.query.q, 80);
+  if (q) {
+    const like = `%${q}%`;
+    const id = idDeNumero(q);
+    conds.push(or(ilike(t.prestador, like), ilike(t.servicio, like), ilike(t.matricula, like), ilike(t.dni, like), ...(id ? [eq(t.id, id)] : []))!);
   }
-});
+  // Período: solicitudes con algún día a cancelar dentro del rango.
+  const desde = fechaValida(req.query.desde);
+  const hasta = fechaValida(req.query.hasta);
+  if (desde) conds.push(gte(t.fechaHasta, desde));
+  if (hasta) conds.push(lte(t.fechaDesde, hasta));
+  if (req.query.excepcional === "1") conds.push(eq(t.excepcional, true));
+  return conds;
+}
 
-router.get("/cancelaciones/:id", async (req, res): Promise<void> => {
-  try {
-    const id = Number(req.params.id);
-    const [f] = Number.isInteger(id) ? await db.select().from(medCancelacionesTable).where(eq(medCancelacionesTable.id, id)).limit(1) : [];
-    if (!f) {
-      res.status(404).json({ message: "Solicitud no encontrada." });
-      return;
+/** Lista + cantidades por estado. Central de Turnos solo ve lo que le enviaron. */
+function listar(modulo: Modulo) {
+  return async (req: Request, res: import("express").Response): Promise<void> => {
+    try {
+      const t = medCancelacionesTable;
+      const base = modulo === "turnos" ? [inArray(t.estado, ESTADOS_CENTRAL)] : [];
+      const filas = await db
+        .select()
+        .from(t)
+        .where(and(...condiciones(req, base)))
+        .orderBy(desc(t.createdAt))
+        .limit(1000);
+      const cuenta = await db
+        .select({ estado: t.estado, n: sql<number>`count(*)::int` })
+        .from(t)
+        .where(base.length ? and(...base) : undefined)
+        .groupBy(t.estado);
+      const porEstado = Object.fromEntries(ESTADOS.map((e) => [e, 0])) as Record<Estado, number>;
+      for (const c of cuenta) if (c.estado in porEstado) porEstado[c.estado as Estado] = c.n;
+      res.json({ filas: filas.map(vistaInterna), porEstado, resumen: await resumenCancelaciones(), anticipacionMinima: ANTICIPACION_MINIMA });
+    } catch (err) {
+      console.error("[cancelaciones lista]", err);
+      res.status(500).json({ message: "No se pudieron listar las solicitudes." });
     }
-    // Otras solicitudes del mismo médico (mismo DNI o matrícula), para ver si es algo recurrente.
-    const otras = await db
-      .select()
-      .from(medCancelacionesTable)
-      .where(and(ne(medCancelacionesTable.id, f.id), or(eq(medCancelacionesTable.dni, f.dni), eq(medCancelacionesTable.matricula, f.matricula))))
-      .orderBy(desc(medCancelacionesTable.createdAt))
-      .limit(20);
-    res.json({ ...vistaInterna(f), otras: otras.map(vistaInterna) });
-  } catch (err) {
-    console.error("[cancelaciones detalle]", err);
-    res.status(500).json({ message: "No se pudo abrir la solicitud." });
-  }
-});
+  };
+}
+
+async function buscar(id: unknown): Promise<Fila | null> {
+  const n = Number(id);
+  if (!Number.isInteger(n)) return null;
+  const [f] = await db.select().from(medCancelacionesTable).where(eq(medCancelacionesTable.id, n)).limit(1);
+  return f ?? null;
+}
+
+/** Central de Turnos solo accede a lo que está (o estuvo y quedó confirmado) en su bandeja. */
+const deCentral = (f: Fila) => (ESTADOS_CENTRAL as string[]).includes(f.estado);
+
+function detalle(modulo: Modulo) {
+  return async (req: Request, res: import("express").Response): Promise<void> => {
+    try {
+      const f = await buscar(req.params.id);
+      if (!f || (modulo === "turnos" && !deCentral(f))) {
+        res.status(404).json({ message: "Solicitud no encontrada." });
+        return;
+      }
+      // Otras solicitudes del mismo médico (mismo DNI o matrícula), para ver si es algo recurrente.
+      const t = medCancelacionesTable;
+      const otras = await db
+        .select()
+        .from(t)
+        .where(and(ne(t.id, f.id), or(eq(t.dni, f.dni), eq(t.matricula, f.matricula)), ...(modulo === "turnos" ? [inArray(t.estado, ESTADOS_CENTRAL)] : [])))
+        .orderBy(desc(t.createdAt))
+        .limit(20);
+      res.json({ ...vistaInterna(f), otras: otras.map(vistaInterna) });
+    } catch (err) {
+      console.error("[cancelaciones detalle]", err);
+      res.status(500).json({ message: "No se pudo abrir la solicitud." });
+    }
+  };
+}
+
+type Cambio = { error?: [number, string]; set?: Partial<typeof medCancelacionesTable.$inferInsert>; evento?: [string, string?] };
 
 /** Carga la solicitud, aplica el cambio y suma el evento a la línea de tiempo. */
-async function cambiar(
-  req: Request,
-  res: import("express").Response,
-  fn: (f: Fila) => { error?: [number, string]; set?: Partial<typeof medCancelacionesTable.$inferInsert>; evento?: [string, string?] },
-): Promise<void> {
-  try {
-    const id = Number(req.params.id);
-    const [f] = Number.isInteger(id) ? await db.select().from(medCancelacionesTable).where(eq(medCancelacionesTable.id, id)).limit(1) : [];
-    if (!f) {
-      res.status(404).json({ message: "Solicitud no encontrada." });
-      return;
+function cambiar(modulo: Modulo, fn: (f: Fila, req: Request) => Cambio): RequestHandler {
+  return async (req, res): Promise<void> => {
+    try {
+      const f = await buscar(req.params.id);
+      if (!f || (modulo === "turnos" && !deCentral(f))) {
+        res.status(404).json({ message: "Solicitud no encontrada." });
+        return;
+      }
+      const r = fn(f, req);
+      if (r.error) {
+        res.status(r.error[0]).json({ message: r.error[1] });
+        return;
+      }
+      const quien = req.authUser!.name || req.authUser!.username;
+      const [act] = await db
+        .update(medCancelacionesTable)
+        .set({ ...r.set, updatedAt: new Date(), eventos: r.evento ? [...f.eventos, evento(quien, ...r.evento)] : f.eventos })
+        .where(eq(medCancelacionesTable.id, f.id))
+        .returning();
+      res.json(vistaInterna(act));
+    } catch (err) {
+      console.error("[cancelaciones cambio]", err);
+      res.status(500).json({ message: "No se pudo guardar el cambio." });
     }
-    const r = fn(f);
-    if (r.error) {
-      res.status(r.error[0]).json({ message: r.error[1] });
-      return;
-    }
-    const quien = req.authUser!.name || req.authUser!.username;
-    const [act] = await db
-      .update(medCancelacionesTable)
-      .set({ ...r.set, updatedAt: new Date(), eventos: r.evento ? [...f.eventos, evento(quien, ...r.evento)] : f.eventos })
-      .where(eq(medCancelacionesTable.id, f.id))
-      .returning();
-    res.json(vistaInterna(act));
-  } catch (err) {
-    console.error("[cancelaciones cambio]", err);
-    res.status(500).json({ message: "No se pudo guardar el cambio." });
-  }
+  };
 }
 
 const ABIERTA = (f: Fila) => f.estado === "pendiente" || f.estado === "en_analisis";
+const quienEs = (req: Request) => req.authUser!.name || req.authUser!.username;
+const SIN_RESOLUCION = { respuesta: "", resueltoPorId: null, resueltoPor: "", resueltoAt: null } as const;
+const SIN_ENVIO = { enviadaAt: null, enviadaPorId: null, enviadaPor: "", notaEnvio: "" } as const;
 
-router.post("/cancelaciones/:id/analisis", requireAccion("cancelaciones", "resolver"), (req, res) =>
-  cambiar(req, res, (f) => (f.estado !== "pendiente" ? { error: [409, "Solo una solicitud pendiente pasa a análisis."] } : { set: { estado: "en_analisis" }, evento: ["en_analisis", "Recibida por Dirección Médica"] })),
+// ----- Cancelaciones Médicos: quien recibe los pedidos -----
+
+router.use("/cancelaciones", requireAuth, requireModuleAccess("cancelaciones", { porRuta: true }));
+router.get("/cancelaciones", listar("cancelaciones"));
+router.get("/cancelaciones/:id", detalle("cancelaciones"));
+
+/** Paso 2: alguien la abrió para analizarla (así el resto sabe que ya la están viendo). */
+router.post(
+  "/cancelaciones/:id/analisis",
+  requireAccion("cancelaciones", "resolver"),
+  cambiar("cancelaciones", (f) => (f.estado !== "pendiente" ? { error: [409, "Solo una solicitud nueva pasa a análisis."] } : { set: { estado: "en_analisis" }, evento: ["en_analisis", "Recibida por Dirección Médica"] })),
 );
 
-router.post("/cancelaciones/:id/resolver", requireAccion("cancelaciones", "resolver"), (req, res) =>
-  cambiar(req, res, (f) => {
+/** Paso 3: decisión. Aceptada todavía no llega a Central: falta enviarla (paso 4). Rechazada cierra (la ve el médico). */
+router.post(
+  "/cancelaciones/:id/resolver",
+  requireAccion("cancelaciones", "resolver"),
+  cambiar("cancelaciones", (f, req) => {
     const decision = String(req.body?.decision ?? "");
     const respuesta = textoLargo(req.body?.respuesta, 1500);
     if (decision !== "aceptada" && decision !== "rechazada") return { error: [400, "Elegí aceptar o rechazar."] };
-    if (!ABIERTA(f)) return { error: [409, f.estado === "agenda_cancelada" ? "Central de Turnos ya canceló la agenda." : "La solicitud ya está cerrada. Reabrila para cambiar la decisión."] };
+    if (!ABIERTA(f)) return { error: [409, "La solicitud ya tiene una decisión. Reabrila para cambiarla."] };
     if (decision === "rechazada" && respuesta.length < 3) return { error: [400, "Indicá el motivo del rechazo: lo ve el médico."] };
     return {
-      set: { estado: decision, respuesta, resueltoPorId: req.authUser!.id, resueltoPor: req.authUser!.name || req.authUser!.username, resueltoAt: new Date() },
+      set: { estado: decision, respuesta, resueltoPorId: req.authUser!.id, resueltoPor: quienEs(req), resueltoAt: new Date() },
       evento: [decision, respuesta || undefined],
     };
   }),
 );
 
-router.post("/cancelaciones/:id/reabrir", requireAccion("cancelaciones", "resolver"), (req, res) =>
-  cambiar(req, res, (f) =>
-    f.estado === "agenda_cancelada"
-      ? { error: [409, "Central de Turnos ya canceló la agenda: primero tiene que deshacerlo Central."] }
-      : f.estado !== "aceptada" && f.estado !== "rechazada"
-      ? { error: [409, "Solo se reabre una solicitud aceptada o rechazada."] }
-      : { set: { estado: "en_analisis", respuesta: "", resueltoPorId: null, resueltoPor: "", resueltoAt: null }, evento: ["reabierta", limpio(req.body?.motivo, 300) || undefined] },
-  ),
+/** Paso 4: se envía a Central de Turnos con una nota interna (no la ve el médico). */
+router.post(
+  "/cancelaciones/:id/enviar",
+  requireAccion("cancelaciones", "resolver"),
+  cambiar("cancelaciones", (f, req) => {
+    if (f.estado === "en_central" || f.estado === "agenda_cancelada") return { error: [409, "Ya está en Central de Turnos."] };
+    if (f.estado !== "aceptada") return { error: [409, "Primero hay que aceptar la solicitud."] };
+    const nota = textoLargo(req.body?.nota, 1500);
+    return { set: { estado: "en_central", enviadaAt: new Date(), enviadaPorId: req.authUser!.id, enviadaPor: quienEs(req), notaEnvio: nota }, evento: ["enviada", nota || undefined] };
+  }),
 );
 
-/** Seguimiento: constancia presentada en Dirección Médica. */
-router.patch("/cancelaciones/:id/seguimiento", requireAccion("cancelaciones", "resolver"), (req, res) =>
-  cambiar(req, res, () => {
+/** Volver a análisis: una aceptada (sin enviar), una rechazada o una que está en Central y todavía no se canceló. */
+router.post(
+  "/cancelaciones/:id/reabrir",
+  requireAccion("cancelaciones", "resolver"),
+  cambiar("cancelaciones", (f, req) => {
+    if (f.estado === "agenda_cancelada") return { error: [409, "Central de Turnos ya canceló la agenda: primero tiene que deshacerlo Central."] };
+    if (!["aceptada", "rechazada", "en_central"].includes(f.estado)) return { error: [409, "Solo se reabre una solicitud aceptada, rechazada o en Central."] };
+    const motivo = limpio(req.body?.motivo, 300);
+    return { set: { estado: "en_analisis", ...SIN_RESOLUCION, ...SIN_ENVIO }, evento: [f.estado === "en_central" ? "retirada" : "reabierta", motivo || undefined] };
+  }),
+);
+
+/** Constancia presentada en Dirección Médica. */
+router.patch(
+  "/cancelaciones/:id/seguimiento",
+  requireAccion("cancelaciones", "resolver"),
+  cambiar("cancelaciones", (_f, req) => {
     const b = req.body ?? {};
-    if (typeof b.constanciaRecibida === "boolean") {
-      return { set: { constanciaRecibida: b.constanciaRecibida }, evento: [b.constanciaRecibida ? "constancia" : "constancia_quitada"] };
-    }
+    if (typeof b.constanciaRecibida === "boolean") return { set: { constanciaRecibida: b.constanciaRecibida }, evento: [b.constanciaRecibida ? "constancia" : "constancia_quitada"] };
     return { error: [400, "Nada para cambiar."] };
   }),
 );
 
-// ----- Central de Turnos -----
-
-/** Central canceló la agenda en el sistema de agendas: la solicitud queda cerrada como «agenda cancelada». */
-router.post("/cancelaciones/:id/agenda-cancelada", requireAccion("cancelaciones", "central"), (req, res) =>
-  cambiar(req, res, (f) => {
-    if (f.estado === "agenda_cancelada") return { error: [409, "La agenda ya figura como cancelada."] };
-    if (f.estado !== "aceptada") return { error: [409, "Solo se cancela la agenda de una solicitud aceptada por Dirección Médica."] };
-    const nota = textoLargo(req.body?.nota, 1000);
-    return {
-      set: { estado: "agenda_cancelada", agendaCanceladaAt: new Date(), agendaCanceladaPorId: req.authUser!.id, agendaCanceladaPor: req.authUser!.name || req.authUser!.username, centralNota: nota },
-      evento: ["agenda_cancelada", nota || undefined],
-    };
-  }),
-);
-
-/** Deshacer (se marcó por error o la agenda se restituyó): vuelve a «por cancelar» en Central. */
-router.post("/cancelaciones/:id/agenda-restituir", requireAccion("cancelaciones", "central"), (req, res) =>
-  cambiar(req, res, (f) => {
-    if (f.estado !== "agenda_cancelada") return { error: [409, "La agenda no figura como cancelada."] };
-    const motivo = limpio(req.body?.motivo, 300);
-    if (motivo.length < 3) return { error: [400, "Indicá por qué se deshace (queda en el historial)."] };
-    return { set: { estado: "aceptada", agendaCanceladaAt: null, agendaCanceladaPorId: null, agendaCanceladaPor: "", centralNota: "" }, evento: ["agenda_restituida", motivo] };
-  }),
-);
-
-/** Central no puede cancelar la agenda (datos que no cierran, falta algo): la devuelve a Dirección Médica con el motivo. */
-router.post("/cancelaciones/:id/devolver", requireAccion("cancelaciones", "central"), (req, res) =>
-  cambiar(req, res, (f) => {
-    if (f.estado !== "aceptada") return { error: [409, "Solo se devuelve una solicitud que está en Central de Turnos por cancelar."] };
-    const motivo = textoLargo(req.body?.motivo, 500);
-    if (motivo.length < 3) return { error: [400, "Indicá por qué se devuelve: lo ve Dirección Médica."] };
-    return { set: { estado: "en_analisis", respuesta: "", resueltoPorId: null, resueltoPor: "", resueltoAt: null }, evento: ["devuelta", motivo] };
-  }),
-);
-
-/** Nota interna en la línea de tiempo (no la ve el médico). La agregan Dirección Médica o Central de Turnos. */
-const puedeNota: RequestHandler = (req, res, next) => {
-  if (can(req.authUser, "cancelaciones", "resolver") || can(req.authUser, "cancelaciones", "central")) return next();
-  res.status(403).json({ message: "Tu permiso en este módulo no incluye esta acción.", accion: "resolver" });
+const nota = (f: Fila, req: Request): Cambio => {
+  const texto = textoLargo(req.body?.texto, 1000);
+  return texto ? { evento: ["nota", texto] } : { error: [400, "Escribí la nota."] };
 };
 
-router.post("/cancelaciones/:id/nota", puedeNota, (req, res) =>
-  cambiar(req, res, () => {
-    const texto = textoLargo(req.body?.texto, 1000);
-    return texto ? { evento: ["nota", texto] } : { error: [400, "Escribí la nota."] };
-  }),
-);
+/** Nota interna entre el personal (no la ve el médico). */
+router.post("/cancelaciones/:id/nota", requireAccion("cancelaciones", "resolver"), cambiar("cancelaciones", nota));
 
 router.delete("/cancelaciones/:id", requireAccion("cancelaciones", "eliminar"), async (req, res): Promise<void> => {
   try {
@@ -494,5 +500,51 @@ router.delete("/cancelaciones/:id", requireAccion("cancelaciones", "eliminar"), 
     res.status(500).json({ message: "No se pudo eliminar la solicitud." });
   }
 });
+
+// ----- Central de Turnos -----
+
+router.use("/turnos", requireAuth, requireModuleAccess("turnos", { porRuta: true }));
+router.get("/turnos", listar("turnos"));
+router.get("/turnos/:id", detalle("turnos"));
+
+/** Central canceló la agenda en el sistema de agendas y lo confirma. */
+router.post(
+  "/turnos/:id/confirmar",
+  requireAccion("turnos", "cancelar"),
+  cambiar("turnos", (f, req) => {
+    if (f.estado === "agenda_cancelada") return { error: [409, "La agenda ya figura como cancelada."] };
+    const nota = textoLargo(req.body?.nota, 1000);
+    return {
+      set: { estado: "agenda_cancelada", agendaCanceladaAt: new Date(), agendaCanceladaPorId: req.authUser!.id, agendaCanceladaPor: quienEs(req), centralNota: nota },
+      evento: ["agenda_cancelada", nota || undefined],
+    };
+  }),
+);
+
+/** Deshacer una confirmación (se marcó por error): vuelve a «por cancelar». */
+router.post(
+  "/turnos/:id/deshacer",
+  requireAccion("turnos", "cancelar"),
+  cambiar("turnos", (f, req) => {
+    if (f.estado !== "agenda_cancelada") return { error: [409, "La agenda no figura como cancelada."] };
+    const motivo = limpio(req.body?.motivo, 300);
+    if (motivo.length < 3) return { error: [400, "Indicá por qué se deshace (queda en el historial)."] };
+    return { set: { estado: "en_central", agendaCanceladaAt: null, agendaCanceladaPorId: null, agendaCanceladaPor: "", centralNota: "" }, evento: ["agenda_restituida", motivo] };
+  }),
+);
+
+/** No se puede cancelar (fechas o datos que no cierran): vuelve a Cancelaciones Médicos con el motivo. */
+router.post(
+  "/turnos/:id/devolver",
+  requireAccion("turnos", "cancelar"),
+  cambiar("turnos", (f, req) => {
+    if (f.estado !== "en_central") return { error: [409, "Solo se devuelve una agenda que está por cancelar."] };
+    const motivo = textoLargo(req.body?.motivo, 500);
+    if (motivo.length < 3) return { error: [400, "Indicá por qué se devuelve: lo ve quien la envió."] };
+    return { set: { estado: "en_analisis", ...SIN_RESOLUCION, ...SIN_ENVIO }, evento: ["devuelta", motivo] };
+  }),
+);
+
+router.post("/turnos/:id/nota", requireAccion("turnos", "cancelar"), cambiar("turnos", nota));
 
 export default router;

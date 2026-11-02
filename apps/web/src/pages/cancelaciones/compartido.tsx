@@ -6,7 +6,26 @@ import { ANTICIPACION, ESTADO_META, MOTIVOS, type Estado, type Motivo, type Soli
 // Piezas que comparten las solapas de Cancelaciones (Solicitudes, Central de Turnos, Historial).
 
 export type Me = { id: number; name: string; role: string; acciones?: Record<string, string[]> };
-export type Puede = { resolver: boolean; central: boolean; eliminar: boolean; exportar: boolean };
+/**
+ * Qué puede hacer la persona. Dos módulos con permisos propios:
+ *  - «cancelaciones» (recibe los pedidos): resolver = analizar, aceptar / rechazar y enviar a Central; eliminar.
+ *  - «turnos» (Central de Turnos): cancelar = confirmar la agenda cancelada, deshacer o devolver.
+ */
+export type Puede = { resolver: boolean; eliminar: boolean; exportar: boolean; cancelar: boolean; exportarCentral: boolean; verCancelaciones: boolean; verCentral: boolean };
+
+export function puedeDe(me: Me | null): Puede {
+  const sa = me?.role === "superadmin";
+  const a = (m: string) => (sa ? ["ver", "exportar", "resolver", "eliminar", "cancelar"] : (me?.acciones?.[m] ?? []));
+  return {
+    resolver: a("cancelaciones").includes("resolver"),
+    eliminar: a("cancelaciones").includes("eliminar"),
+    exportar: a("cancelaciones").includes("exportar"),
+    verCancelaciones: a("cancelaciones").includes("ver"),
+    cancelar: a("turnos").includes("cancelar"),
+    exportarCentral: a("turnos").includes("exportar"),
+    verCentral: a("turnos").includes("ver"),
+  };
+}
 
 /** Fecha de hoy en esta PC (YYYY-MM-DD). */
 export const hoyLocal = () => new Date().toLocaleDateString("sv-SE");

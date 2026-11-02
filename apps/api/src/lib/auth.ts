@@ -28,7 +28,7 @@ export function vencido(hasta: string | null | undefined, hoy = hoyIso()): boole
   return Boolean(hasta && hasta < hoy);
 }
 
-export const ALL_MODULES = ["dashboard", "administracion", "liquidacion", "guardias", "cancelaciones", "inventario", "instructivos", "configuracion", "usuarios"] as const;
+export const ALL_MODULES = ["dashboard", "administracion", "liquidacion", "guardias", "cancelaciones", "turnos", "inventario", "instructivos", "configuracion", "usuarios"] as const;
 
 const BOOTSTRAP_USERNAME = "sistemas";
 
@@ -114,6 +114,7 @@ export const PERMISSION_MODULES: Record<string, readonly Level[]> = {
   administracion: LEVELS,
   guardias: LEVELS,
   cancelaciones: LEVELS,
+  turnos: ["ver", "editar"], // Central de Turnos: cancela en el sistema de agendas lo que aceptó Cancelaciones Médicos
   inventario: LEVELS,
   instructivos: LEVELS,
   liquidacion: ["ver"],

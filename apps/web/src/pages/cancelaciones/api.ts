@@ -1,7 +1,7 @@
 // Medical → Cancelaciones Médicos: tipos, textos y llamadas a la API (sin React).
 
 export type Motivo = "formacion" | "vacaciones" | "personales" | "licencia";
-export type Estado = "pendiente" | "en_analisis" | "aceptada" | "agenda_cancelada" | "rechazada" | "anulada";
+export type Estado = "pendiente" | "en_analisis" | "aceptada" | "en_central" | "agenda_cancelada" | "rechazada" | "anulada";
 export type Dia = { fecha: string; desde: string; hasta: string };
 export type Evento = { at: string; quien: string; accion: string; detalle?: string };
 
@@ -17,9 +17,10 @@ export const MOTIVOS: { key: Motivo; label: string; ayuda: string; constancia?: 
 export const MOTIVO_LABEL = Object.fromEntries(MOTIVOS.map((m) => [m.key, m.label])) as Record<Motivo, string>;
 
 export const ESTADO_META: Record<Estado, { label: string; bg: string; fg: string; borde: string }> = {
-  pendiente: { label: "Pendiente", bg: "#fdf0d5", fg: "#7a4a06", borde: "#efd28f" },
+  pendiente: { label: "Nueva", bg: "#fdf0d5", fg: "#7a4a06", borde: "#efd28f" },
   en_analisis: { label: "En análisis", bg: "#e2edfb", fg: "#1d4f91", borde: "#b5cdee" },
-  aceptada: { label: "Aceptada · en Central", bg: "#dcf3dc", fg: "#155c15", borde: "#a9dca9" },
+  aceptada: { label: "Aceptada · falta enviar", bg: "#dcf3dc", fg: "#155c15", borde: "#a9dca9" },
+  en_central: { label: "En Central de Turnos", bg: "#e0f2f1", fg: "#0f5f58", borde: "#a7d8d3" },
   agenda_cancelada: { label: "Agenda cancelada", bg: "#e7e3fb", fg: "#3f2f8f", borde: "#c9c0f0" },
   rechazada: { label: "Rechazada", bg: "#fde2e2", fg: "#8f1d1d", borde: "#f0b4b4" },
   anulada: { label: "Anulada por el médico", bg: "transparent", fg: "hsl(var(--muted-foreground))", borde: "hsl(var(--border))" },
@@ -71,6 +72,9 @@ export type Solicitud = {
   respuesta: string;
   pideConstancia: boolean;
   constanciaRecibida: boolean;
+  enviadaAt: string | null;
+  enviadaPor: string;
+  notaEnvio: string;
   agendaCanceladaAt: string | null;
   agendaCanceladaPor: string;
   centralNota: string;
@@ -144,8 +148,10 @@ export const ACCION_EVENTO: Record<string, string> = {
   constancia_quitada: "Quitó la marca de constancia recibida",
   central: "Informó a Central de Turnos",
   central_quitada: "Quitó la marca de Central de Turnos informada",
-  agenda_cancelada: "Canceló la agenda en el sistema de turnos (Central de Turnos)",
-  devuelta: "Devolvió la solicitud a Dirección Médica (Central de Turnos)",
+  agenda_cancelada: "Confirmó que la agenda quedó cancelada (Central de Turnos)",
+  devuelta: "Central de Turnos la devolvió: no se pudo cancelar",
+  enviada: "Envió la solicitud a Central de Turnos",
+  retirada: "La retiró de Central de Turnos (volvió a análisis)",
   agenda_restituida: "Deshizo la cancelación de la agenda (vuelve a Central de Turnos)",
   nota: "Nota interna",
 };

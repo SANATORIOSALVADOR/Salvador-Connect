@@ -12,7 +12,7 @@ const router: IRouter = Router();
 
 type Notificacion = {
   id: string; // estable: la web recuerda cuáles ya se leyeron
-  modulo: "administracion" | "guardias" | "cancelaciones" | "inventario" | "sistema";
+  modulo: "administracion" | "guardias" | "cancelaciones" | "turnos" | "inventario" | "sistema";
   nivel: "alta" | "media" | "info";
   titulo: string;
   detalle: string;
@@ -117,12 +117,18 @@ router.get("/notificaciones", requireAuth, async (req, res): Promise<void> => {
       if (inv?.porVencer) out.push({ id: `inv-prox-${hoy}-${inv.porVencer}`, modulo: "inventario", nivel: "info", titulo: inv.porVencer === 1 ? "1 control de equipo esta semana" : `${inv.porVencer} controles de equipos esta semana`, detalle: "Vencen en los próximos 7 días.", fecha: hoy, link: "/inventario?filtro=semana" });
     }
 
-    // Medical → Cancelaciones: solicitudes de médicos esperando respuesta.
-    if (hasModule(user, "cancelaciones")) {
+    // Medical → Cancelaciones Médicos (quien recibe los pedidos) y Central de Turnos: cada uno ve lo que le toca.
+    const verCan = hasModule(user, "cancelaciones");
+    const verTur = hasModule(user, "turnos");
+    if (verCan || verTur) {
       const c = await resumenCancelaciones();
-      const abiertas = (c?.pendientes ?? 0) + (c?.enAnalisis ?? 0);
-      if (abiertas) out.push({ id: `can-${hoy}-${c!.pendientes}-${c!.enAnalisis}-${c!.excepcionales}`, modulo: "cancelaciones", nivel: c!.excepcionales ? "alta" : "media", titulo: abiertas === 1 ? "1 solicitud de cancelación de agenda sin resolver" : `${abiertas} solicitudes de cancelación de agenda sin resolver`, detalle: [c!.pendientes ? `${c!.pendientes} nueva${c!.pendientes === 1 ? "" : "s"}` : "", c!.enAnalisis ? `${c!.enAnalisis} en análisis` : "", c!.excepcionales ? `${c!.excepcionales} con menos de 15 días hábiles` : ""].filter(Boolean).join(" · "), fecha: hoy, link: "/cancelaciones" });
-      if (c?.porCancelar && can(user, "cancelaciones", "central")) out.push({ id: `can-cent-${hoy}-${c.porCancelar}-${c.urgentesCentral}`, modulo: "cancelaciones", nivel: c.urgentesCentral ? "alta" : "media", titulo: c.porCancelar === 1 ? "1 agenda para cancelar en Central de Turnos" : `${c.porCancelar} agendas para cancelar en Central de Turnos`, detalle: c.urgentesCentral ? `${c.urgentesCentral} empieza${c.urgentesCentral === 1 ? "" : "n"} en los próximos 3 días` : "Aceptadas por Dirección Médica: cancelalas en el sistema de agendas.", fecha: hoy, link: "/cancelaciones?vista=central" });
+      if (c && verCan) {
+        if (c.pendientes) out.push({ id: `can-nuevas-${hoy}-${c.pendientes}-${c.excepcionales}`, modulo: "cancelaciones", nivel: "alta", titulo: c.pendientes === 1 ? "Nueva solicitud de cancelación de agenda" : `${c.pendientes} solicitudes de cancelación de agenda nuevas`, detalle: c.excepcionales ? `${c.excepcionales} con menos de 15 días hábiles. Abrilas para analizarlas.` : "Abrilas para analizarlas.", fecha: hoy, link: "/cancelaciones?estado=pendiente" });
+        if (c.enAnalisis) out.push({ id: `can-analisis-${hoy}-${c.enAnalisis}`, modulo: "cancelaciones", nivel: "media", titulo: c.enAnalisis === 1 ? "1 solicitud en análisis sin decidir" : `${c.enAnalisis} solicitudes en análisis sin decidir`, detalle: "Aceptalas o rechazalas.", fecha: hoy, link: "/cancelaciones?estado=en_analisis" });
+        if (c.porEnviar) out.push({ id: `can-enviar-${hoy}-${c.porEnviar}`, modulo: "cancelaciones", nivel: "media", titulo: c.porEnviar === 1 ? "1 aceptada sin enviar a Central de Turnos" : `${c.porEnviar} aceptadas sin enviar a Central de Turnos`, detalle: "Enviala con una nota interna para que cancelen la agenda.", fecha: hoy, link: "/cancelaciones?estado=aceptada" });
+        if (c.confirmadas) out.push({ id: `can-conf-${c.ultimaConfirmada ?? hoy}`, modulo: "cancelaciones", nivel: "info", titulo: c.confirmadas === 1 ? "Central de Turnos confirmó 1 agenda cancelada" : `Central de Turnos confirmó ${c.confirmadas} agendas canceladas`, detalle: "En los últimos 3 días.", fecha: hoy, link: "/cancelaciones?estado=agenda_cancelada" });
+      }
+      if (c && verTur && c.porCancelar) out.push({ id: `tur-${hoy}-${c.porCancelar}-${c.urgentesCentral}`, modulo: "turnos", nivel: "alta", titulo: c.porCancelar === 1 ? "1 agenda pendiente de cancelar" : `${c.porCancelar} agendas pendientes de cancelar`, detalle: c.urgentesCentral ? `${c.urgentesCentral} empieza${c.urgentesCentral === 1 ? "" : "n"} en los próximos 3 días. Cancelalas y confirmalo.` : "Cancelalas en el sistema de agendas y confirmalo.", fecha: hoy, link: "/turnos" });
     }
 
     // Superadmin: accesos temporarios que vencen en los próximos 7 días.
@@ -141,7 +147,7 @@ router.get("/notificaciones", requireAuth, async (req, res): Promise<void> => {
         .from(userModulesTable)
         .innerJoin(usersTable, eq(usersTable.id, userModulesTable.userId))
         .where(and(eq(usersTable.active, true), gte(userModulesTable.hasta, hoy), lte(userModulesTable.hasta, tope)));
-      const MOD: Record<string, string> = { administracion: "Administración", guardias: "Guardias Médicas", cancelaciones: "Cancelaciones Médicos", inventario: "Inventario", instructivos: "Instructivos", dashboard: "Inicio", liquidacion: "Liquidación" };
+      const MOD: Record<string, string> = { administracion: "Administración", guardias: "Guardias Médicas", cancelaciones: "Cancelaciones Médicos", turnos: "Central de Turnos", inventario: "Inventario", instructivos: "Instructivos", dashboard: "Inicio", liquidacion: "Liquidación" };
       for (const p of permisos) {
         out.push({ id: `perm-${p.id}-${p.modulo}-${p.hasta}`, modulo: "sistema", nivel: "media", titulo: `Vence un permiso de ${p.name}`, detalle: `${MOD[p.modulo] ?? p.modulo}: temporario hasta el ${fmt(p.hasta!)}.`, fecha: p.hasta!, link: "/configuracion" });
       }

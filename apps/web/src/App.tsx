@@ -33,6 +33,7 @@ import {
   Users,
   X,
   CalendarX2,
+  PhoneCall,
   ChevronDown,
   Stethoscope,
 } from 'lucide-react';
@@ -59,6 +60,7 @@ const InicioPage = lazy(() => import("@/pages/Inicio"));
 const InventarioPage = lazy(() => import("@/pages/inventario/Inventario"));
 const CancelacionesPage = lazy(() => import("@/pages/cancelaciones/Cancelaciones"));
 const CancelacionPublicaPage = lazy(() => import("@/pages/cancelaciones/Publico"));
+const CentralTurnosPage = lazy(() => import("@/pages/cancelaciones/Turnos"));
 
 const queryClient = new QueryClient();
 
@@ -74,6 +76,7 @@ const navItems: NavItem[] = [
   { href: '/administracion', label: 'Administración', icon: ClipboardList },
   { href: '/guardias', label: 'Guardias Médicas', icon: CalendarDays, grupo: 'medical' },
   { href: '/cancelaciones', label: 'Cancelaciones Médicos', icon: CalendarX2, grupo: 'medical' },
+  { href: '/turnos', label: 'Central de Turnos', icon: PhoneCall, grupo: 'medical' },
   { href: '/inventario', label: 'Inventario', icon: PackageOpen },
   { href: '/instructivos', label: 'Instructivos', icon: Archive },
   { href: '/liquidacion', label: 'Liquidación', icon: FileText },
@@ -446,6 +449,7 @@ function Router() {
     {/* Formulario público del QR: lo abre el médico sin usuario del sistema. */}
     <Route path="/cancelar-agenda"><Suspense fallback={null}><CancelacionPublicaPage /></Suspense></Route>
     <Route path="/cancelaciones"><Protected user={shellUser}><Shell user={shellUser}><CancelacionesPage /></Shell></Protected></Route>
+    <Route path="/turnos"><Protected user={shellUser}><Shell user={shellUser}><CentralTurnosPage /></Shell></Protected></Route>
     <Route path="/inventario"><Protected user={shellUser}><Shell user={shellUser}><InventarioPage /></Shell></Protected></Route>
     <Route path="/instructivos"><Protected user={shellUser}><Shell user={shellUser}><Proximamente titulo="Instructivos" icono={Archive} resumen="Un lugar ordenado para los instructivos y procedimientos formales de cada área." ideas={["Instructivos por área, siempre en su última versión", "Búsqueda rápida por tema", "Aviso cuando se actualiza un procedimiento"]} /></Shell></Protected></Route>
     <Route path="/configuracion"><Protected user={shellUser}><Shell user={shellUser}><ConfiguracionPage /></Shell></Protected></Route>

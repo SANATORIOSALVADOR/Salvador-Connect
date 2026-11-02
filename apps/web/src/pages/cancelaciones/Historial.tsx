@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { FileSpreadsheet, Search } from "lucide-react";
 import { S, SegControl, Vacio } from "../administracion/ui";
 import { ACCION_EVENTO, fechaHora, type Evento, type Solicitud } from "./api";
-import { EstadoPill, hoyLocal, type Puede } from "./compartido";
+import { EstadoPill, hoyLocal } from "./compartido";
 
 // Solapa «Historial»: todos los movimientos de todas las solicitudes (quién hizo qué y cuándo), con filtros.
 
@@ -10,7 +10,7 @@ type Tipo = "" | "medico" | "direccion" | "central" | "notas";
 const TIPOS: { value: Tipo; label: string; acciones: string[] }[] = [
   { value: "", label: "Todo", acciones: [] },
   { value: "medico", label: "Médicos", acciones: ["creada", "anulada"] },
-  { value: "direccion", label: "Dirección Médica", acciones: ["en_analisis", "aceptada", "rechazada", "reabierta", "constancia", "constancia_quitada", "central", "central_quitada"] },
+  { value: "direccion", label: "Cancelaciones Médicos", acciones: ["en_analisis", "aceptada", "rechazada", "reabierta", "enviada", "retirada", "constancia", "constancia_quitada", "central", "central_quitada"] },
   { value: "central", label: "Central de Turnos", acciones: ["agenda_cancelada", "agenda_restituida", "devuelta"] },
   { value: "notas", label: "Notas", acciones: ["nota"] },
 ];
@@ -18,7 +18,7 @@ const TIPOS: { value: Tipo; label: string; acciones: string[] }[] = [
 type Mov = Evento & { s: Solicitud };
 const POR_PAGINA = 150;
 
-export function Historial({ filas, puede, onAbrir }: { filas: Solicitud[]; puede: Puede; onAbrir: (id: number) => void }) {
+export function Historial({ filas, exportar: puedeExportar, onAbrir }: { filas: Solicitud[]; exportar: boolean; onAbrir: (id: number) => void }) {
   const [tipo, setTipo] = useState<Tipo>("");
   const [q, setQ] = useState("");
   const [quien, setQuien] = useState("");
@@ -74,7 +74,7 @@ export function Historial({ filas, puede, onAbrir }: { filas: Solicitud[]; puede
     <section className="card" style={{ ...S.card, display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
         <SegControl value={tipo} onChange={(v) => { setTipo(v); setVer(POR_PAGINA); }} label="Tipo de movimiento" opciones={TIPOS.map((t) => ({ value: t.value, label: t.label }))} />
-        {puede.exportar && (
+        {puedeExportar && (
           <button type="button" className="btn btn-quiet" onClick={() => void exportar()} disabled={!lista.length}>
             <FileSpreadsheet size={15} /> Exportar ({lista.length})
           </button>

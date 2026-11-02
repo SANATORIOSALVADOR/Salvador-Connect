@@ -410,6 +410,11 @@ export const medCancelacionesTable = pgTable("med_cancelaciones", {
   resueltoPorId: integer("resuelto_por_id").references(() => usersTable.id),
   resueltoPor: text("resuelto_por").notNull().default(""),
   resueltoAt: timestamp("resuelto_at", { withTimezone: true }),
+  // Envío a Central de Turnos (migración 0014): quién la mandó y la nota interna para Central.
+  enviadaAt: timestamp("enviada_at", { withTimezone: true }),
+  enviadaPorId: integer("enviada_por_id").references(() => usersTable.id),
+  enviadaPor: text("enviada_por").notNull().default(""),
+  notaEnvio: text("nota_envio").notNull().default(""),
   // Central de Turnos (migración 0013): quién canceló la agenda en el sistema de agendas.
   agendaCanceladaAt: timestamp("agenda_cancelada_at", { withTimezone: true }),
   agendaCanceladaPorId: integer("agenda_cancelada_por_id").references(() => usersTable.id),
