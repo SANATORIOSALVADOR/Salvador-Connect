@@ -124,7 +124,7 @@ export function NotaEnvio({ s }: { s: Solicitud }) {
 }
 
 /** Confirmar la cancelación o devolverla. Lo usan la tarjeta y el detalle. */
-export function PanelCentral({ s, onHecho, alineado = "end" }: { s: Solicitud; onHecho: (s: Solicitud) => void; alineado?: "start" | "end" }) {
+export function PanelCentral({ s, onHecho, alineado = "end", confirmar = true, devolver = true }: { s: Solicitud; onHecho: (s: Solicitud) => void; alineado?: "start" | "end"; confirmar?: boolean; devolver?: boolean }) {
   const [modo, setModo] = useState<"confirmar" | "devolver" | null>(null);
   const [texto, setTexto] = useState("");
   const [ocupado, setOcupado] = useState(false);
@@ -170,12 +170,14 @@ export function PanelCentral({ s, onHecho, alineado = "end" }: { s: Solicitud; o
   }
   return (
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: alineado === "end" ? "flex-end" : "flex-start" }}>
-      <button type="button" className="btn btn-quiet" onClick={() => setModo("devolver")} title="Si no se puede cancelar (fechas o datos que no cierran)">
-        <Undo2 size={15} /> No se puede: devolver
-      </button>
-      <button type="button" className="btn btn-primary" onClick={() => setModo("confirmar")}>
+      {devolver && (
+        <button type="button" className="btn btn-quiet" onClick={() => setModo("devolver")} title="Si no se puede cancelar (fechas o datos que no cierran)">
+          <Undo2 size={15} /> No se puede: devolver
+        </button>
+      )}
+      {confirmar && <button type="button" className="btn btn-primary" onClick={() => setModo("confirmar")}>
         <CalendarCheck2 size={15} /> Agenda cancelada: confirmar
-      </button>
+      </button>}
     </div>
   );
 }
@@ -277,7 +279,7 @@ function TarjetaCentral({ s, puede, onAbrir, onCambio }: { s: Solicitud; puede: 
       <footer className="can-tarjeta-pie">
         <button type="button" className="btn btn-quiet" onClick={() => onAbrir(s.id)}>Ver todo</button>
         <div style={{ flex: "1 1 320px" }}>
-          {confirmada ? null : puede.cancelar ? <PanelCentral s={s} onHecho={onCambio} /> : <div style={{ ...S.small, textAlign: "right" }}>Tu permiso es solo para ver.</div>}
+          {confirmada ? null : puede.cancelar || puede.devolver ? <PanelCentral s={s} onHecho={onCambio} confirmar={puede.cancelar} devolver={puede.devolver} /> : <div style={{ ...S.small, textAlign: "right" }}>Tu permiso es solo para ver.</div>}
         </div>
       </footer>
     </article>

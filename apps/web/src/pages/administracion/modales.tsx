@@ -25,6 +25,11 @@ import { Campo, Modal, OrigenPill, Pill, S, TipoPill, UrgenciaPill } from "./ui"
  * eliminar · calendario = obligaciones, calendario oficial y feriados.
  */
 export type Permisos = {
+  /** Tipos de ítem de las solapas que ve (cada tipo vive en una solapa). */
+  tipos: Tipo[];
+  /** Solapas que ve. */
+  solapas: Record<string, boolean>;
+  exportar: boolean;
   editar: boolean;
   cumplir: boolean;
   verificar: boolean;
@@ -73,8 +78,10 @@ function formDe(it: Partial<Item> | null, tipo: Tipo, fecha: string): Form {
 }
 
 /** Alta y edición de cualquier ítem (los campos cambian según el tipo). */
-export function ItemForm({ item, tipoInicial = "recordatorio", fechaInicial, responsables, onClose, onSaved }: {
+export function ItemForm({ item, tipoInicial = "recordatorio", tipos, fechaInicial, responsables, onClose, onSaved }: {
   item: Item | null;
+  /** Tipos que puede elegir (los de las solapas que ve). */
+  tipos: Tipo[];
   tipoInicial?: Tipo;
   fechaInicial?: string;
   responsables: string[];
@@ -143,7 +150,7 @@ export function ItemForm({ item, tipoInicial = "recordatorio", fechaInicial, res
         {error && <div className="form-error" role="alert" style={{ gridColumn: "1 / -1", margin: 0 }}>{error}</div>}
         {!generado && (
           <div style={{ gridColumn: "1 / -1", display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label="Tipo">
-            {TIPOS.map((t) => (
+            {TIPOS.filter((t) => tipos.includes(t.value) || t.value === f.tipo).map((t) => (
               <button
                 key={t.value}
                 type="button"

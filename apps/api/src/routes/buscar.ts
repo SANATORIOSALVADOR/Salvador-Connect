@@ -1,7 +1,8 @@
 import { Router, type IRouter } from "express";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { admContactosTable, admItemsTable, db, guardiasTable, invItemsTable, profesionalesTable, sectorsTable, usersTable } from "@salvador/db";
-import { hasModule, requireAuth, visibleSectorIds } from "../lib/auth";
+import { can, hasModule, requireAuth, visibleSectorIds } from "../lib/auth";
+import { veTipoAdm } from "../lib/administracion";
 
 // Búsqueda global (Ctrl + K): profesionales, vencimientos, usuarios y sectores según los permisos.
 
@@ -46,12 +47,12 @@ router.get("/buscar", requireAuth, async (req, res): Promise<void> => {
       }
     }
     if (hasModule(user, "administracion")) {
-      const items = await db.select().from(admItemsTable).orderBy(desc(admItemsTable.fecha)).limit(3000);
+      const items = (await db.select().from(admItemsTable).orderBy(desc(admItemsTable.fecha)).limit(3000)).filter((i) => veTipoAdm(user, i.tipo));
       for (const it of items.filter((i) => coincide(i.titulo, i.responsable, i.descripcion, i.comprobante)).slice(0, 6)) {
         const [y, m, d] = it.fecha.split("-");
         out.push({ tipo: "vencimiento", titulo: it.titulo, detalle: `${d}/${m}/${y} · ${it.estado}`, link: `/administracion?item=${it.id}` });
       }
-      const contactos = await db.select().from(admContactosTable).limit(1000);
+      const contactos = can(user, "administracion", "ver_contactos") ? await db.select().from(admContactosTable).limit(1000) : [];
       for (const c of contactos.filter((x) => coincide(x.nombre, x.rubro, x.persona, x.cuit)).slice(0, 4)) {
         out.push({ tipo: "contacto", titulo: c.nombre, detalle: [c.rubro, c.telefono].filter(Boolean).join(" · ") || "Contacto", link: `/administracion?tab=contactos&buscar=${encodeURIComponent(c.nombre)}` });
       }

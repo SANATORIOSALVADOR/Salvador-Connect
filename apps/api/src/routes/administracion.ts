@@ -12,7 +12,7 @@ import {
   userModulesTable,
   usersTable,
 } from "@salvador/db";
-import { requireAccion, requireAuth, requireModuleAccess } from "../lib/auth";
+import { can, requireAccion, requireAuth, requireModuleAccess } from "../lib/auth";
 import {
   Feriados,
   FRECUENCIAS,
@@ -33,6 +33,7 @@ import {
   registrar,
   resolverFecha,
   shiftMes,
+  veTipoAdm,
 } from "../lib/administracion";
 
 const router: IRouter = Router();
@@ -42,6 +43,16 @@ router.use("/administracion", requireAuth, requireModuleAccess("administracion",
 const calendario = requireAccion("administracion", "calendario");
 
 export const TIPOS = ["fiscal", "vencimiento", "pago", "cheque", "documento", "tarea", "recordatorio"] as const;
+
+// Permiso por solapa: cada tipo de ítem se ve en una solapa, y quien no la tiene no ve esos ítems en ningún lado
+// (ni en la Agenda, ni en el Resumen, ni por la API).
+const verTipo = (req: Request, tipo: string) => veTipoAdm(req.authUser, tipo);
+const tiposDe = (req: Request) => TIPOS.filter((t) => verTipo(req, t));
+/** Exige ver al menos una de estas solapas. */
+const solapa = (...acciones: string[]) => (req: Request, res: Response, next: () => void) => {
+  if (acciones.some((a) => can(req.authUser, "administracion", a))) return next();
+  res.status(403).json({ message: "Tu permiso no incluye esta solapa.", accion: acciones[0] });
+};
 const ESTADOS = ["pendiente", "cumplido", "cancelado"] as const;
 const PRIORIDADES = ["baja", "normal", "alta"] as const;
 const ORGANISMOS = ["arca", "rentas_cba", "municipalidad", "sindicato", "otro"] as const;
@@ -195,8 +206,10 @@ function parseItemBody(body: Record<string, unknown>, partial: boolean) {
 
 router.get(
   "/administracion/resumen",
-  h(async (_req, res) => {
+  h(async (req, res) => {
     const hoy = hoyIso();
+    const tipos = tiposDe(req);
+    const verFiscal = verTipo(req, "fiscal");
     const now = new Date();
     const anio = now.getFullYear();
     const mes = now.getMonth() + 1;
@@ -205,24 +218,24 @@ router.get(
       .select(itemSelect)
       .from(admItemsTable)
       .leftJoin(admObligacionesTable, eq(admItemsTable.obligacionId, admObligacionesTable.id))
-      .where(and(eq(admItemsTable.estado, "pendiente"), lte(admItemsTable.fecha, addDaysIso(hoy, 45))))
+      .where(and(eq(admItemsTable.estado, "pendiente"), lte(admItemsTable.fecha, addDaysIso(hoy, 45)), tipos.length ? inArray(admItemsTable.tipo, tipos) : sql`false`))
       .orderBy(asc(admItemsTable.fecha), asc(admItemsTable.hora));
     const chequesAbiertos = await db
       .select(itemSelect)
       .from(admItemsTable)
       .leftJoin(admObligacionesTable, eq(admItemsTable.obligacionId, admObligacionesTable.id))
-      .where(and(eq(admItemsTable.estado, "pendiente"), eq(admItemsTable.tipo, "cheque")))
+      .where(and(eq(admItemsTable.estado, "pendiente"), eq(admItemsTable.tipo, "cheque"), verTipo(req, "cheque") ? undefined : sql`false`))
       .orderBy(asc(admItemsTable.fecha));
     const tareas = await db
       .select(itemSelect)
       .from(admItemsTable)
       .leftJoin(admObligacionesTable, eq(admItemsTable.obligacionId, admObligacionesTable.id))
-      .where(and(eq(admItemsTable.estado, "pendiente"), eq(admItemsTable.tipo, "tarea")))
+      .where(and(eq(admItemsTable.estado, "pendiente"), eq(admItemsTable.tipo, "tarea"), verTipo(req, "tarea") ? undefined : sql`false`))
       .orderBy(asc(admItemsTable.fecha));
     const fiscalMes = await db
       .select()
       .from(admItemsTable)
-      .where(and(eq(admItemsTable.tipo, "fiscal"), gte(admItemsTable.fecha, `${periodo}-01`), lte(admItemsTable.fecha, isoDate(anio, mes, 31))));
+      .where(and(eq(admItemsTable.tipo, "fiscal"), gte(admItemsTable.fecha, `${periodo}-01`), lte(admItemsTable.fecha, isoDate(anio, mes, 31)), verFiscal ? undefined : sql`false`));
 
     // Calendario oficial del mes: cuántas obligaciones activas tienen la fecha cargada y verificada.
     const obligs = (await db.select().from(admObligacionesTable).where(eq(admObligacionesTable.activo, true))).filter((o) => aplicaEnMes(o, mes));
@@ -237,16 +250,17 @@ router.get(
     const sig = shiftMes(anio, mes, 1);
     const fer = new Feriados();
     const avisos: { nivel: "alta" | "media"; texto: string; tab?: string }[] = [];
-    if (obligs.length && verificadas < obligs.length) {
+    const verAjustes = can(req.authUser, "administracion", "calendario");
+    if (verFiscal && obligs.length && verificadas < obligs.length) {
       avisos.push({ nivel: "media", texto: `Fechas fiscales de ${periodo.slice(5)}/${anio}: ${verificadas} de ${obligs.length} verificadas con el calendario oficial.`, tab: "fiscal" });
     }
-    if (mes >= 11 && !(await fer.year(anio + 1)).cargados) {
+    if (verAjustes && mes >= 11 && !(await fer.year(anio + 1)).cargados) {
       avisos.push({ nivel: "media", texto: `Todavía no hay feriados cargados para ${anio + 1}.`, tab: "ajustes" });
     }
-    if (!(await fer.year(anio)).cargados) {
+    if (verAjustes && !(await fer.year(anio)).cargados) {
       avisos.push({ nivel: "media", texto: `No hay feriados cargados para ${anio}: se usan los calculados por ley (sin puentes).`, tab: "ajustes" });
     }
-    if (mes === 12 || mes === 1) {
+    if (verFiscal && (mes === 12 || mes === 1)) {
       const proxCal = await calendarioDelAnio(mes === 12 ? sig.anio : anio);
       if (mes === 12 && proxCal.size === 0) avisos.push({ nivel: "media", texto: `Cargá el calendario oficial ${sig.anio} cuando ARCA y Rentas lo publiquen.`, tab: "fiscal" });
     }
@@ -257,6 +271,7 @@ router.get(
       pendientes: pendientes.map(mapItem),
       cheques: chequesAbiertos.map(mapItem),
       tareas: tareas.map(mapItem),
+      solapas: Object.fromEntries(["agenda", "fiscal", "cheques", "documentos", "tareas"].map((k) => [k, can(req.authUser, "administracion", `ver_${k}`)])),
       fiscal: {
         total: fiscalMes.length,
         cumplidos: fiscalMes.filter((i) => i.estado === "cumplido").length,
@@ -283,10 +298,15 @@ router.get(
     const hasta = isoOk(q.hasta);
     if (desde) conds.push(gte(admItemsTable.fecha, desde));
     if (hasta) conds.push(lte(admItemsTable.fecha, hasta));
-    if (typeof q.tipo === "string" && q.tipo && q.tipo !== "todos") {
-      const tipos = q.tipo.split(",").filter((t) => (TIPOS as readonly string[]).includes(t));
-      if (tipos.length) conds.push(inArray(admItemsTable.tipo, tipos));
+    const permitidos: string[] = tiposDe(req);
+    if (!permitidos.length) {
+      res.json([]);
+      return;
     }
+    if (typeof q.tipo === "string" && q.tipo && q.tipo !== "todos") {
+      const tipos = q.tipo.split(",").filter((t) => permitidos.includes(t));
+      conds.push(inArray(admItemsTable.tipo, tipos.length ? tipos : ["-"]));
+    } else conds.push(inArray(admItemsTable.tipo, permitidos));
     if (typeof q.estado === "string" && q.estado && q.estado !== "todos") {
       if (q.estado === "vencido") conds.push(and(eq(admItemsTable.estado, "pendiente"), lt(admItemsTable.fecha, hoyIso())));
       else if ((ESTADOS as readonly string[]).includes(q.estado)) conds.push(eq(admItemsTable.estado, q.estado));
@@ -313,7 +333,7 @@ router.get(
   "/administracion/items/:id",
   h(async (req, res) => {
     const it = await getItem(idParam(req));
-    if (!it) {
+    if (!it || !verTipo(req, it.tipo)) {
       res.status(404).json({ message: "No encontrado." });
       return;
     }
@@ -327,11 +347,26 @@ router.get(
   }, "Error al leer."),
 );
 
+/** El ítem existe y es de una solapa que la persona ve (si no, 404 como si no existiera). */
+async function itemVisible(req: Request, res: Response, next: () => void) {
+  const id = Number(req.params.id);
+  const [cur] = Number.isInteger(id) ? await db.select({ tipo: admItemsTable.tipo }).from(admItemsTable).where(eq(admItemsTable.id, id)).limit(1) : [];
+  if (!cur || !verTipo(req, cur.tipo)) {
+    res.status(404).json({ message: "No encontrado." });
+    return;
+  }
+  next();
+}
+
 router.post(
   "/administracion/items",
   requireAccion("administracion", "cargar"),
   h(async (req, res) => {
     const data = parseItemBody(req.body ?? {}, false);
+    if (!verTipo(req, String(data.tipo))) {
+      res.status(403).json({ message: "No tenés acceso a la solapa de ese tipo de ítem." });
+      return;
+    }
     const [row] = await db
       .insert(admItemsTable)
       .values({ ...(data as typeof admItemsTable.$inferInsert), estado: "pendiente", createdByUserId: req.authUser?.id ?? null })
@@ -347,11 +382,15 @@ router.patch(
   h(async (req, res) => {
     const id = idParam(req);
     const [cur] = await db.select().from(admItemsTable).where(eq(admItemsTable.id, id)).limit(1);
-    if (!cur) {
+    if (!cur || !verTipo(req, cur.tipo)) {
       res.status(404).json({ message: "No encontrado." });
       return;
     }
     const data = parseItemBody(req.body ?? {}, true);
+    if (data.tipo && !verTipo(req, String(data.tipo))) {
+      res.status(403).json({ message: "No tenés acceso a la solapa de ese tipo de ítem." });
+      return;
+    }
     delete data.estado; // el estado cambia con /cumplir, /reabrir o /cancelar
     if (cur.obligacionId != null) delete data.tipo; // un fiscal generado sigue siendo fiscal
     // Fecha editada a mano en un fiscal: la automatización ya no la pisa.
@@ -372,7 +411,7 @@ router.post(
   h(async (req, res) => {
     const id = idParam(req);
     const it = await getItem(id);
-    if (!it) {
+    if (!it || !verTipo(req, it.tipo)) {
       res.status(404).json({ message: "No encontrado." });
       return;
     }
@@ -440,6 +479,7 @@ router.post(
 router.post(
   "/administracion/items/:id/reabrir",
   requireAccion("administracion", "cumplir"),
+  itemVisible,
   h(async (req, res) => {
     const id = idParam(req);
     const [row] = await db
@@ -459,6 +499,7 @@ router.post(
 router.post(
   "/administracion/items/:id/cancelar",
   requireAccion("administracion", "cumplir"),
+  itemVisible,
   h(async (req, res) => {
     const id = idParam(req);
     const motivo = str(req.body?.motivo, 500);
@@ -475,6 +516,7 @@ router.post(
 router.delete(
   "/administracion/items/:id",
   requireAccion("administracion", "eliminar"),
+  itemVisible,
   h(async (req, res) => {
     const id = idParam(req);
     const [cur] = await db.select().from(admItemsTable).where(eq(admItemsTable.id, id)).limit(1);
@@ -528,6 +570,7 @@ function anioMes(q: Record<string, unknown>) {
 
 router.get(
   "/administracion/fiscal",
+  solapa("ver_fiscal"),
   h(async (req, res) => {
     const { anio, mes } = anioMes(req.query as Record<string, unknown>);
     const periodo = periodoKey(anio, mes);
@@ -619,6 +662,7 @@ async function resincronizarProximos(user: { id: number; name: string } | null) 
 
 router.get(
   "/administracion/obligaciones",
+  solapa("ver_fiscal", "calendario"),
   h(async (_req, res) => {
     const rows = await db.select().from(admObligacionesTable).orderBy(asc(admObligacionesTable.orden), asc(admObligacionesTable.id));
     res.json(rows);
@@ -686,6 +730,7 @@ router.delete(
 // Calendario oficial
 router.get(
   "/administracion/calendario",
+  solapa("ver_fiscal", "calendario"),
   h(async (req, res) => {
     const { anio } = anioMes(req.query as Record<string, unknown>);
     const fer = new Feriados();
@@ -858,6 +903,7 @@ router.post(
 
 router.get(
   "/administracion/historial",
+  solapa("calendario"),
   h(async (req, res) => {
     const entidad = typeof req.query.entidad === "string" ? req.query.entidad : undefined;
     const rows = await db
@@ -994,6 +1040,7 @@ function parseRecurrente(b: Record<string, unknown>, partial: boolean) {
 
 router.get(
   "/administracion/recurrentes",
+  solapa("ver_recurrentes"),
   h(async (_req, res) => {
     const rows = await db.select().from(admRecurrentesTable).orderBy(desc(admRecurrentesTable.activo), asc(admRecurrentesTable.titulo));
     const prox = await db.execute<{ recurrente_id: number; fecha: string }>(sql`
@@ -1040,6 +1087,7 @@ router.patch(
 router.delete(
   "/administracion/recurrentes/:id",
   requireAccion("administracion", "eliminar"),
+  solapa("ver_recurrentes"),
   h(async (req, res) => {
     const id = idParam(req);
     await borrarItems((await pendientesFuturosDeRecurrente(id)).map((r) => r.id));
@@ -1069,6 +1117,7 @@ function parseContacto(b: Record<string, unknown>, partial: boolean) {
 
 router.get(
   "/administracion/contactos",
+  solapa("ver_contactos"),
   h(async (_req, res) => {
     res.json(await db.select().from(admContactosTable).orderBy(asc(admContactosTable.nombre)));
   }, "Error al listar contactos."),
@@ -1103,6 +1152,7 @@ router.patch(
 router.delete(
   "/administracion/contactos/:id",
   requireAccion("administracion", "eliminar"),
+  solapa("ver_contactos"),
   h(async (req, res) => {
     const [row] = await db.delete(admContactosTable).where(eq(admContactosTable.id, idParam(req))).returning({ id: admContactosTable.id });
     if (!row) {

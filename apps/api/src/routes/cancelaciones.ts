@@ -441,7 +441,7 @@ router.post(
 /** Paso 4: se envía a Central de Turnos con una nota interna (no la ve el médico). */
 router.post(
   "/cancelaciones/:id/enviar",
-  requireAccion("cancelaciones", "resolver"),
+  requireAccion("cancelaciones", "enviar"),
   cambiar("cancelaciones", (f, req) => {
     if (f.estado === "en_central" || f.estado === "agenda_cancelada") return { error: [409, "Ya está en Central de Turnos."] };
     if (f.estado !== "aceptada") return { error: [409, "Primero hay que aceptar la solicitud."] };
@@ -457,6 +457,7 @@ router.post(
   cambiar("cancelaciones", (f, req) => {
     if (f.estado === "agenda_cancelada") return { error: [409, "Central de Turnos ya canceló la agenda: primero tiene que deshacerlo Central."] };
     if (!["aceptada", "rechazada", "en_central"].includes(f.estado)) return { error: [409, "Solo se reabre una solicitud aceptada, rechazada o en Central."] };
+    if (f.estado === "en_central" && !can(req.authUser, "cancelaciones", "enviar")) return { error: [403, "Retirarla de Central requiere el permiso de enviar a Central de Turnos."] };
     const motivo = limpio(req.body?.motivo, 300);
     return { set: { estado: "en_analisis", ...SIN_RESOLUCION, ...SIN_ENVIO }, evento: [f.estado === "en_central" ? "retirada" : "reabierta", motivo || undefined] };
   }),
@@ -536,7 +537,7 @@ router.post(
 /** No se puede cancelar (fechas o datos que no cierran): vuelve a Cancelaciones Médicos con el motivo. */
 router.post(
   "/turnos/:id/devolver",
-  requireAccion("turnos", "cancelar"),
+  requireAccion("turnos", "devolver"),
   cambiar("turnos", (f, req) => {
     if (f.estado !== "en_central") return { error: [409, "Solo se devuelve una agenda que está por cancelar."] };
     const motivo = textoLargo(req.body?.motivo, 500);

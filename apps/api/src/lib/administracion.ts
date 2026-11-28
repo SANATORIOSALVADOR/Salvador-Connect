@@ -418,3 +418,25 @@ export function iniciarAutomatizacionAdministracion() {
   void run();
   if (!timer) timer = setInterval(run, 60 * 60 * 1000);
 }
+
+
+// ----- Permiso por solapa (cada tipo de ítem se ve en una solapa de Administración) -----
+const VER_TIPO_ADM: Record<string, string> = {
+  fiscal: "ver_fiscal",
+  cheque: "ver_cheques",
+  documento: "ver_documentos",
+  tarea: "ver_tareas",
+  pago: "ver_agenda",
+  vencimiento: "ver_agenda",
+  recordatorio: "ver_agenda",
+};
+const TIPOS_ADM = Object.keys(VER_TIPO_ADM);
+type ConAcciones = { role?: string; acciones?: Record<string, string[]> } | null | undefined;
+/** ¿Ve los ítems de este tipo? (superadmin: todo). */
+export function veTipoAdm(user: ConAcciones, tipo: string): boolean {
+  if (!user) return false;
+  if (user.role === "superadmin") return true;
+  return Boolean(user.acciones?.administracion?.includes(VER_TIPO_ADM[tipo] ?? "ver_agenda"));
+}
+/** Tipos de ítem que ve (para filtrar listas, avisos e Inicio). */
+export const tiposAdmVisibles = (user: ConAcciones) => TIPOS_ADM.filter((t) => veTipoAdm(user, t));

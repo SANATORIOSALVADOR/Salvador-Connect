@@ -1706,3 +1706,24 @@ html, body, #root { height: 100%; max-width: 100vw; overflow-x: hidden; }
   .can-flujo ol { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .can-progreso { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ---- Configuración: permisos por solapa (árbol) ---- */
+.cfg-sol-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.cfg-sol-chips span { font-size: 11.5px; padding: 2px 9px; border-radius: 999px; border: 1px dashed hsl(var(--border)); color: hsl(var(--muted-foreground)); text-decoration: line-through; }
+.cfg-sol-chips span.on { border-style: solid; border-color: hsl(var(--primary) / .45); background: hsl(var(--primary) / .08); color: hsl(var(--foreground)); text-decoration: none; font-weight: 600; }
+.cfg-arbol { display: flex; flex-direction: column; gap: 8px; }
+.cfg-sol { border: 1px solid hsl(var(--border)); border-radius: 12px; padding: 10px 12px; background: hsl(var(--card)); }
+.cfg-sol:not(.on) { background: hsl(var(--muted) / .45); }
+.cfg-sol.on { border-color: hsl(var(--primary) / .35); }
+.cfg-sol.sin-ver { border-style: dashed; }
+.cfg-sol-cab { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.cfg-sol-check { display: inline-flex; gap: 8px; align-items: center; font-size: 13.5px; cursor: pointer; }
+.cfg-sol-check em { font-style: normal; font-size: 11px; color: hsl(var(--muted-foreground)); margin-left: 8px; }
+.cfg-sol-ayuda { font-size: 12px; color: hsl(var(--muted-foreground)); flex: 1 1 260px; }
+.cfg-sol-acciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 6px; margin: 8px 0 0 24px; }
+.cfg-accion.bloqueada { opacity: .55; cursor: not-allowed; }
+.cfg-resumen-solapas { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.cfg-resumen-sol { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 10px; font-size: 13px; }
+.cfg-resumen-sol strong { font-weight: 600; }
+.cfg-resumen-sol span { color: hsl(var(--muted-foreground)); }
+@media (max-width: 640px) { .cfg-sol-acciones { margin-left: 0; } .cfg-resumen-sol { grid-template-columns: 1fr; gap: 0; } }

@@ -192,7 +192,7 @@ export default function CancelacionesPage() {
         {(
           [
             ["bandeja", "Bandeja"],
-            ["historial", "Historial"],
+            ...(puede.historial ? [["historial", "Historial"]] : []),
           ] as [Vista, string][]
         ).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={vista === id} className={`gm-tab${vista === id ? " is-active" : ""}`} onClick={() => setVista(id)}>
@@ -204,7 +204,7 @@ export default function CancelacionesPage() {
       {error && <div className="form-error">{error}</div>}
       {!lista && !error && <div className="skeleton" style={{ height: 160 }} />}
 
-      {lista && vista === "historial" && <Historial filas={todas} exportar={puede.exportar} onAbrir={setAbierta} />}
+      {lista && vista === "historial" && puede.historial && <Historial filas={todas} exportar={puede.exportar} onAbrir={setAbierta} />}
 
       {lista && vista === "bandeja" && (
         <section className="card" style={{ ...S.card, display: "flex", flexDirection: "column", gap: 12 }}>

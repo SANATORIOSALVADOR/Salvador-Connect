@@ -1,4 +1,4 @@
-import { ALCANCE_LABEL, GRUPOS, modulosDe } from "@/lib/permisos";
+import { ALCANCE_LABEL, GRUPOS, modulosDe, seccionesDe } from "@/lib/permisos";
 import { accionesEfectivas, esExcepcion, etiquetaAccion, fechaAr, type Accesos, type Perfil, type Sector } from "./api";
 import { CHIP_EXCEPCION, CHIP_PERFIL, Chip, ICONO_MODULO, MUTED, NivelChip } from "./ui";
 
@@ -48,9 +48,19 @@ export function ResumenAccesos({ accesos, perfil, sectores, desactivados, supera
                             : <span style={{ color: "hsl(0 60% 40%)" }}>ninguno elegido (no ve nada)</span>}
                     </div>
                   )}
-                  <ul className="cfg-resumen-acciones">
-                    {acciones.map((k) => <li key={k}>{etiquetaAccion(m.key, k)}</li>)}
-                  </ul>
+                  <div className="cfg-resumen-solapas">
+                    {seccionesDe(m.key).map((sec) => {
+                      const ve = !sec.ver || acciones.includes(sec.ver);
+                      const hace = sec.acciones.filter((x) => x.key !== sec.ver && acciones.includes(x.key));
+                      if (!ve || (!sec.ver && !hace.length)) return null;
+                      return (
+                        <div key={sec.key} className="cfg-resumen-sol">
+                          <strong>{sec.ver ? sec.label : sec.label}</strong>
+                          <span>{hace.length ? hace.map((x) => etiquetaAccion(m.key, x.key)).join(" · ") : "Solo consulta"}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             );

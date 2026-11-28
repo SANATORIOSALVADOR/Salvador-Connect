@@ -61,7 +61,7 @@ function ProximoPaso({ s, modo, puede, onHecho }: { s: Solicitud; modo: Modo; pu
       return (
         <Caja paso="Tu paso" titulo={<>Cancelá la agenda en el sistema de agendas y <strong>confirmalo</strong></>}>
           <NotaEnvio s={s} />
-          {puede.cancelar ? <PanelCentral s={s} onHecho={onHecho} alineado="start" /> : <div style={S.small}>Tu permiso es solo para ver.</div>}
+          {puede.cancelar || puede.devolver ? <PanelCentral s={s} onHecho={onHecho} alineado="start" confirmar={puede.cancelar} devolver={puede.devolver} /> : <div style={S.small}>Tu permiso es solo para ver.</div>}
         </Caja>
       );
     return (
@@ -92,7 +92,7 @@ function ProximoPaso({ s, modo, puede, onHecho }: { s: Solicitud; modo: Modo; pu
         <Caja paso="Paso 4" titulo={<>Aceptada por {s.resueltoPor}: <strong>enviala a Central de Turnos</strong></>}>
           {puede.resolver ? (
             <>
-              <PanelEnvio s={s} onHecho={onHecho} abierto />
+              {puede.enviar ? <PanelEnvio s={s} onHecho={onHecho} abierto /> : <div style={S.small}>Enviarla a Central lo hace quien tiene ese permiso.</div>}
               <button type="button" className="btn btn-quiet" style={{ alignSelf: "flex-start", fontSize: 12.5 }} onClick={async () => { const r = await accionSolicitud("/api/cancelaciones", s.id, "/reabrir", {}, "Volvió a análisis."); if (r) onHecho(r); }}>
                 <RotateCcw size={14} /> Cambiar la decisión (volver a análisis)
               </button>
@@ -107,7 +107,7 @@ function ProximoPaso({ s, modo, puede, onHecho }: { s: Solicitud; modo: Modo; pu
         <Caja paso="Paso 5" titulo={<><Clock3 size={15} /> En Central de Turnos: <strong>esperando que confirmen la cancelación</strong></>} tono="espera">
           <NotaEnvio s={s} />
           <UrgenciaPill desde={s.fechaDesde} hasta={s.fechaHasta} />
-          {puede.resolver &&
+          {puede.enviar &&
             (retirar === null ? (
               <button type="button" className="btn btn-quiet" style={{ alignSelf: "flex-start", fontSize: 12.5 }} onClick={() => setRetirar("")}>
                 <RotateCcw size={14} /> Retirarla de Central (volver a análisis)

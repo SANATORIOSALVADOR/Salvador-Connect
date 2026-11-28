@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronDown, RotateCcw } from "lucide-react";
-import { ACCIONES, ALCANCE_AYUDA, ALCANCE_LABEL, GRUPOS, LEVEL_LABEL, accionesDeNivel, mismasAcciones, modulosDe, ordenarAcciones, type Alcance, type Level } from "@/lib/permisos";
+import { ACCIONES, ALCANCE_AYUDA, ALCANCE_LABEL, GRUPOS, LEVEL_LABEL, accionDef, accionesDeNivel, mismasAcciones, modulosDe, ordenarAcciones, seccionesDe, type Alcance, type Level } from "@/lib/permisos";
 import { accionesEfectivas, esExcepcion, type Accesos, type Perfil, type Sector } from "./api";
 import { CHIP_EXCEPCION, Chip, ICONO_MODULO, MUTED } from "./ui";
 
@@ -169,47 +169,100 @@ function Alcances({ mod, label, valor, set, modo, sectores }: { mod: string; lab
   );
 }
 
+/**
+ * Permisos del módulo como árbol: cada solapa (con su casilla «ve la solapa») y debajo lo que puede hacer en ella.
+ * Sin la solapa, sus acciones quedan apagadas; las que requieren otra se habilitan cuando esa está tildada.
+ */
 function Acciones({ mod, nivel, valor, onChange }: { mod: string; nivel: Level; valor?: string[]; onChange: (v: string[] | undefined) => void }) {
   const [abierto, setAbierto] = useState(false);
+  const secciones = seccionesDe(mod);
   const lista = ACCIONES[mod] ?? [];
   const base = accionesDeNivel(mod, nivel);
   const actual = accionesEfectivas(mod, nivel, valor);
   const aMedida = !mismasAcciones(actual, base);
-  const toggle = (k: string, on: boolean) => {
-    const n = ordenarAcciones(mod, on ? [...actual, k] : actual.filter((x) => x !== k));
-    onChange(mismasAcciones(n, base) ? undefined : n);
+  const aplicar = (n: string[]) => {
+    const ord = ordenarAcciones(mod, n);
+    onChange(mismasAcciones(ord, base) ? undefined : ord);
   };
+  const toggle = (k: string, on: boolean) => aplicar(on ? [...actual, k] : actual.filter((x) => x !== k));
+  // Prender una solapa con todo lo de su nivel / apagarla con todo lo que tiene adentro.
+  const solapa = (sec: (typeof secciones)[number], on: boolean) => {
+    const keys = sec.acciones.map((a) => a.key);
+    aplicar(on ? [...actual, sec.ver!, ...keys.filter((k) => base.includes(k))] : actual.filter((x) => !keys.includes(x)));
+  };
+  const vistas = secciones.filter((x) => x.ver && actual.includes(x.ver));
+  const conSolapas = secciones.filter((x) => x.ver).length > 1;
+  const nombre = (k: string) => accionDef(mod, k)?.label ?? k;
   return (
     <div className="cfg-bloque">
       <button type="button" className="cfg-bloque-tit cfg-plegar" onClick={() => setAbierto((v) => !v)} aria-expanded={abierto}>
-        Qué puede hacer
+        {conSolapas ? "Solapas y acciones" : "Qué puede hacer"}
         <span style={{ ...MUTED, fontWeight: 500, textTransform: "none", letterSpacing: 0 }}>
-          {actual.length} de {lista.length} acciones{aMedida ? " · a medida" : ` · las típicas de «${LEVEL_LABEL[nivel]}»`}
+          {conSolapas ? `${vistas.length} de ${secciones.filter((x) => x.ver).length} solapas · ` : ""}
+          {actual.length} de {lista.length} permisos{aMedida ? " · a medida" : ` · los típicos de «${LEVEL_LABEL[nivel]}»`}
         </span>
         {aMedida && <Chip {...CHIP_EXCEPCION}>A medida</Chip>}
         <ChevronDown size={14} style={{ transform: abierto ? "rotate(180deg)" : undefined, transition: "transform .15s" }} />
       </button>
+      {!abierto && conSolapas && (
+        <div className="cfg-sol-chips">
+          {secciones.filter((x) => x.ver).map((x) => (
+            <span key={x.key} className={actual.includes(x.ver!) ? "on" : ""}>{x.label}</span>
+          ))}
+        </div>
+      )}
       {abierto && (
         <>
-          <div className="cfg-acciones">
-            {lista.map((a) => {
-              const on = actual.includes(a.key);
-              const extra = on && !base.includes(a.key);
-              const quitada = !on && base.includes(a.key);
+          <div className="cfg-arbol">
+            {secciones.map((sec) => {
+              const principal = sec.ver === "ver";
+              const ve = !sec.ver || actual.includes(sec.ver);
+              const hijas = sec.acciones.filter((a) => a.key !== sec.ver);
               return (
-                <label key={a.key} className={`cfg-accion${on ? " on" : ""}${extra ? " extra" : ""}${quitada ? " quitada" : ""}`}>
-                  <input type="checkbox" checked={on} disabled={a.key === "ver"} onChange={(e) => toggle(a.key, e.target.checked)} />
-                  <span>
-                    {a.label}
-                    <small>{extra ? "Agregada a mano" : quitada ? "Quitada a mano" : `Viene con «${LEVEL_LABEL[a.nivel]}»`}</small>
-                  </span>
-                </label>
+                <div key={sec.key} className={`cfg-sol${ve ? " on" : ""}${sec.ver ? "" : " sin-ver"}`}>
+                  <div className="cfg-sol-cab">
+                    {sec.ver ? (
+                      <label className="cfg-sol-check">
+                        <input type="checkbox" checked={ve} disabled={principal} onChange={(e) => solapa(sec, e.target.checked)} />
+                        <span>
+                          <strong>{conSolapas ? `Solapa «${sec.label}»` : sec.label}</strong>
+                          {principal && conSolapas && <em>Principal: sin ella no entra al módulo</em>}
+                        </span>
+                      </label>
+                    ) : (
+                      <div className="cfg-sol-check"><span><strong>{sec.label}</strong></span></div>
+                    )}
+                    {sec.ayuda && <div className="cfg-sol-ayuda">{sec.ayuda}</div>}
+                  </div>
+                  {hijas.length > 0 && (
+                    <div className="cfg-sol-acciones">
+                      {hijas.map((a) => {
+                        const on = actual.includes(a.key);
+                        const faltan = (a.requiere ?? []).filter((r) => !actual.includes(r));
+                        const bloqueada = !ve || faltan.length > 0;
+                        const extra = on && !base.includes(a.key);
+                        const quitada = !on && base.includes(a.key);
+                        return (
+                          <label key={a.key} className={`cfg-accion${on ? " on" : ""}${extra ? " extra" : ""}${quitada ? " quitada" : ""}${bloqueada && !on ? " bloqueada" : ""}`}>
+                            <input type="checkbox" checked={on} disabled={bloqueada && !on} onChange={(e) => toggle(a.key, e.target.checked)} />
+                            <span>
+                              {a.label}
+                              <small>
+                                {!ve ? "Primero habilitá la solapa" : faltan.length ? `Requiere: ${faltan.map(nombre).join(", ")}` : extra ? "Agregada a mano" : quitada ? "Quitada a mano" : `Viene con «${LEVEL_LABEL[a.nivel]}»`}
+                              </small>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
           {aMedida && (
             <button type="button" className="cfg-link" onClick={() => onChange(undefined)} style={{ marginTop: 6 }}>
-              <RotateCcw size={12} /> Volver a las típicas del nivel
+              <RotateCcw size={12} /> Volver a los típicos del nivel
             </button>
           )}
         </>

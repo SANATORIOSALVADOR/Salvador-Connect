@@ -93,12 +93,12 @@ export default function Agenda({ busquedaInicial }: { busquedaInicial: string })
           {responsables.map((r) => <option key={r}>{r}</option>)}
         </select>
         <div style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
-          <button type="button" className="btn btn-quiet" onClick={exportar} title="Descargar Excel (CSV)"><Download size={15} /> Excel</button>
-          <button type="button" className="btn btn-quiet" onClick={imprimir} title="Imprimir"><Printer size={15} /></button>
+          {permisos.exportar && <button type="button" className="btn btn-quiet" onClick={exportar} title="Descargar Excel (CSV)"><Download size={15} /> Excel</button>}
+          {permisos.exportar && <button type="button" className="btn btn-quiet" onClick={imprimir} title="Imprimir"><Printer size={15} /></button>}
         </div>
       </div>
       <div className="no-print" style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label="Filtrar por tipo">
-        {TIPOS.map((t) => {
+        {TIPOS.filter((t) => permisos.tipos.includes(t.value)).map((t) => {
           const on = tipos.includes(t.value);
           return (
             <button

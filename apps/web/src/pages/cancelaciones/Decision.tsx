@@ -239,7 +239,7 @@ export function TarjetaSolicitud({ s, puede, onAbrir, onCambio }: { s: Solicitud
           ) : s.estado === "en_analisis" ? (
             <PanelDecision s={s} onHecho={onCambio} />
           ) : s.estado === "aceptada" ? (
-            <PanelEnvio s={s} onHecho={onCambio} />
+            puede.enviar ? <PanelEnvio s={s} onHecho={onCambio} /> : <div style={{ ...S.small, textAlign: "right" }}>Falta enviarla a Central: lo hace quien tiene ese permiso.</div>
           ) : null}
         </div>
       </footer>

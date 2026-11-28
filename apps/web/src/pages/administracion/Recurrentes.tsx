@@ -66,7 +66,7 @@ export default function Recurrentes() {
 }
 
 function RecurrenteForm({ r, puedeBorrar, onClose, onSaved }: { r: Partial<Recurrente>; puedeBorrar: boolean; onClose: () => void; onSaved: () => void }) {
-  const { responsables } = useAdm();
+  const { responsables, permisos } = useAdm();
   const [f, setF] = useState<Partial<Recurrente>>(r);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -120,7 +120,7 @@ function RecurrenteForm({ r, puedeBorrar, onClose, onSaved }: { r: Partial<Recur
         </Campo>
         <Campo label="Tipo">
           <select className="select" value={f.tipo ?? "pago"} onChange={(e) => set("tipo", e.target.value as Tipo)}>
-            {TIPOS.filter((t) => t.value !== "fiscal").map((t) => <option key={t.value} value={t.value}>{TIPO_META[t.value].label}</option>)}
+            {TIPOS.filter((t) => t.value !== "fiscal" && (permisos.tipos.includes(t.value) || t.value === f.tipo)).map((t) => <option key={t.value} value={t.value}>{TIPO_META[t.value].label}</option>)}
           </select>
         </Campo>
         <Campo label="Frecuencia">

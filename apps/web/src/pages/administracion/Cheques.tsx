@@ -45,7 +45,7 @@ export default function Cheques() {
         <SegControl label="Cheques" value={vista} onChange={setVista} opciones={[{ value: "emitido", label: "Emitidos (a pagar)" }, { value: "recibido", label: "Recibidos (a cobrar)" }, { value: "historial", label: "Historial" }]} />
         <input className="input" style={{ flex: "1 1 200px", maxWidth: 300 }} placeholder="Buscar número, banco, beneficiario…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar cheque" />
         <div style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
-          <button type="button" className="btn btn-quiet" onClick={exportar}><Download size={15} /> Excel</button>
+          {permisos.exportar && <button type="button" className="btn btn-quiet" onClick={exportar}><Download size={15} /> Excel</button>}
           {permisos.editar && <button type="button" className="btn btn-primary" onClick={() => nuevo("cheque")}><Plus size={15} /> Nuevo cheque</button>}
         </div>
       </div>

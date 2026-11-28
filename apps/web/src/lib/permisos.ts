@@ -113,58 +113,117 @@ export const MODULES: { key: string; label: string; grupo: Grupo; descripcion: s
 ];
 
 /**
- * Acciones concretas de cada módulo (debe coincidir con la API: apps/api/src/lib/acciones.ts).
+ * Permisos de cada módulo en tres niveles: módulo → solapas → acciones (debe coincidir con la API:
+ * apps/api/src/lib/acciones.ts). Cada solapa tiene su acción de «ver» (la principal es "ver": sin ella no se entra).
  * El nivel es un atajo: marca las acciones de ese nivel; a una persona o perfil se le pueden sumar o quitar.
  */
-export const ACCIONES: Record<string, { key: string; label: string; nivel: Level }[]> = {
-  dashboard: [{ key: "ver", label: "Ver la pantalla de inicio", nivel: "ver" }],
-  liquidacion: [{ key: "ver", label: "Ver el módulo", nivel: "ver" }],
+export type Seccion = { key: string; label: string; ayuda?: string; ver?: string };
+export type AccionDef = { key: string; label: string; nivel: Level; seccion: string; requiere?: string[] };
+
+export const SECCIONES: Record<string, Seccion[]> = {
+  dashboard: [{ key: "inicio", label: "Inicio", ver: "ver" }],
+  liquidacion: [{ key: "inicio", label: "Liquidación", ver: "ver" }],
+  instructivos: [{ key: "inicio", label: "Instructivos", ver: "ver" }],
   guardias: [
-    { key: "ver", label: "Ver el calendario y quién está de guardia (sin tildar nada más = solo calendario)", nivel: "ver" },
-    { key: "registro", label: "Ver el registro (tabla del mes y búsqueda por profesional)", nivel: "ver" },
-    { key: "estadisticas", label: "Ver estadísticas de productividad", nivel: "ver" },
-    { key: "exportar", label: "Exportar CSV e imprimir", nivel: "ver" },
-    { key: "cargar", label: "Cargar y modificar guardias", nivel: "editar" },
-    { key: "copiar", label: "Copiar semana o mes", nivel: "editar" },
-    { key: "historial", label: "Ver el historial de cambios", nivel: "editar" },
-    { key: "eliminar", label: "Eliminar guardias", nivel: "total" },
-    { key: "horarios", label: "Configurar sectores que participan y su horario", nivel: "total" },
-    { key: "profesionales", label: "Editar datos de los profesionales", nivel: "total" },
+    { key: "calendario", label: "Calendario", ayuda: "La solapa principal: calendario del mes y quién está de guardia ahora.", ver: "ver" },
+    { key: "carga", label: "Carga nueva", ayuda: "Formulario para cargar guardias.", ver: "cargar" },
+    { key: "registro", label: "Registro", ayuda: "Tabla del mes, búsqueda por profesional e historial de cambios.", ver: "registro" },
+    { key: "estadisticas", label: "Estadísticas", ayuda: "Productividad: horas activas, pasivas, nocturnas y reemplazos.", ver: "estadisticas" },
+    { key: "configuracion", label: "Configuración del módulo", ayuda: "Horario requerido por sector y datos de los profesionales." },
   ],
   administracion: [
-    { key: "ver", label: "Ver agenda, fiscal, cheques, documentos, tareas y contactos", nivel: "ver" },
-    { key: "cargar", label: "Cargar y editar vencimientos, pagos, cheques, documentos y tareas", nivel: "editar" },
-    { key: "cumplir", label: "Registrar presentaciones y pagos, marcar cumplido, reabrir o cancelar", nivel: "editar" },
-    { key: "verificar", label: "Verificar las fechas del mes y crear los vencimientos fiscales", nivel: "editar" },
-    { key: "recurrentes", label: "Configurar recurrentes", nivel: "editar" },
-    { key: "contactos", label: "Cargar y editar contactos", nivel: "editar" },
-    { key: "eliminar", label: "Eliminar ítems, recurrentes y contactos", nivel: "total" },
-    { key: "calendario", label: "Catálogo de obligaciones, calendario oficial y feriados", nivel: "total" },
-  ],
-  cancelaciones: [
-    { key: "ver", label: "Ver las solicitudes de cancelación y su detalle", nivel: "ver" },
-    { key: "exportar", label: "Exportar a Excel", nivel: "ver" },
-    { key: "resolver", label: "Analizar, aceptar o rechazar y enviar a Central de Turnos", nivel: "editar" },
-    { key: "eliminar", label: "Eliminar solicitudes", nivel: "total" },
-  ],
-  turnos: [
-    { key: "ver", label: "Ver las agendas por cancelar y las confirmadas", nivel: "ver" },
-    { key: "exportar", label: "Exportar a Excel", nivel: "ver" },
-    { key: "cancelar", label: "Confirmar agendas canceladas, deshacer o devolver", nivel: "editar" },
+    { key: "resumen", label: "Resumen", ayuda: "La solapa principal (también la Guía de uso). Muestra solo lo de las solapas que ve.", ver: "ver" },
+    { key: "agenda", label: "Agenda", ayuda: "Pagos, vencimientos y recordatorios.", ver: "ver_agenda" },
+    { key: "fiscal", label: "Fiscal", ayuda: "Vencimientos de ARCA, Rentas, municipalidad y sindicatos.", ver: "ver_fiscal" },
+    { key: "cheques", label: "Cheques", ver: "ver_cheques" },
+    { key: "documentos", label: "Documentos", ayuda: "Contratos, habilitaciones y documentos con vencimiento.", ver: "ver_documentos" },
+    { key: "tareas", label: "Tareas", ver: "ver_tareas" },
+    { key: "recurrentes", label: "Recurrentes", ayuda: "Lo que se repite todos los meses y se genera solo.", ver: "ver_recurrentes" },
+    { key: "contactos", label: "Contactos", ver: "ver_contactos" },
+    { key: "ajustes", label: "Ajustes", ayuda: "Catálogo de obligaciones, calendario oficial y feriados.", ver: "calendario" },
+    { key: "general", label: "En las solapas que ve", ayuda: "Se aplica a Agenda, Fiscal, Cheques, Documentos y Tareas, solo en las que tiene tildadas." },
   ],
   inventario: [
-    { key: "ver", label: "Ver equipos, su historia y el registro de controles", nivel: "ver" },
-    { key: "exportar", label: "Exportar a Excel / CSV", nivel: "ver" },
-    { key: "controlar", label: "Registrar controles, fallas y reparaciones", nivel: "editar" },
-    { key: "cargar", label: "Dar de alta y editar equipos (y trasladarlos)", nivel: "editar" },
-    { key: "importar", label: "Importar desde Excel (carga masiva)", nivel: "total" },
-    { key: "eliminar", label: "Dar de baja y eliminar equipos", nivel: "total" },
-    { key: "configurar", label: "Definir qué se revisa en cada tipo de equipo (lista de verificación)", nivel: "total" },
+    { key: "equipos", label: "Equipos", ayuda: "La solapa principal: lista de equipos por planta y sector.", ver: "ver" },
+    { key: "controles", label: "Controles", ayuda: "Plan de controles: vencidos y próximos.", ver: "ver_controles" },
+    { key: "fallas", label: "Fallas", ayuda: "Equipos con falla o en reparación.", ver: "ver_fallas" },
+    { key: "historial", label: "Historial", ayuda: "Registro de todos los controles, fallas y reparaciones.", ver: "ver_historial" },
+    { key: "general", label: "En las solapas que ve", ayuda: "Desde Equipos, Controles y Fallas." },
+  ],
+  cancelaciones: [
+    { key: "bandeja", label: "Bandeja", ayuda: "La solapa principal: los pedidos de los médicos y su detalle.", ver: "ver" },
+    { key: "historial", label: "Historial", ayuda: "Todos los movimientos de todas las solicitudes.", ver: "ver_historial" },
+  ],
+  turnos: [
+    { key: "bandeja", label: "Bandeja", ayuda: "La solapa principal: agendas por cancelar y confirmadas.", ver: "ver" },
+    { key: "historial", label: "Historial", ayuda: "Todos los movimientos de las solicitudes enviadas a Central.", ver: "ver_historial" },
+  ],
+};
+
+export const ACCIONES: Record<string, AccionDef[]> = {
+  dashboard: [{ key: "ver", label: "Ver la pantalla de inicio", nivel: "ver", seccion: "inicio" }],
+  liquidacion: [{ key: "ver", label: "Ver el módulo", nivel: "ver", seccion: "inicio" }],
+  guardias: [
+    { key: "ver", label: "Ver el calendario y quién está de guardia", nivel: "ver", seccion: "calendario" },
+    { key: "exportar", label: "Imprimir el calendario y exportar CSV", nivel: "ver", seccion: "calendario" },
+    { key: "cargar", label: "Cargar y modificar guardias", nivel: "editar", seccion: "carga" },
+    { key: "registro", label: "Ver el registro del mes", nivel: "ver", seccion: "registro" },
+    { key: "copiar", label: "Copiar semana o mes", nivel: "editar", seccion: "registro", requiere: ["registro", "cargar"] },
+    { key: "historial", label: "Ver el historial de cambios", nivel: "editar", seccion: "registro", requiere: ["registro"] },
+    { key: "eliminar", label: "Eliminar guardias", nivel: "total", seccion: "registro", requiere: ["cargar"] },
+    { key: "estadisticas", label: "Ver estadísticas de productividad", nivel: "ver", seccion: "estadisticas" },
+    { key: "horarios", label: "Configurar los sectores que participan y su horario", nivel: "total", seccion: "configuracion" },
+    { key: "profesionales", label: "Editar datos de los profesionales", nivel: "total", seccion: "configuracion" },
+  ],
+  administracion: [
+    { key: "ver", label: "Ver el resumen y la guía de uso", nivel: "ver", seccion: "resumen" },
+    { key: "ver_agenda", label: "Ver la agenda", nivel: "ver", seccion: "agenda" },
+    { key: "ver_fiscal", label: "Ver el control fiscal", nivel: "ver", seccion: "fiscal" },
+    { key: "verificar", label: "Verificar las fechas del mes y crear los vencimientos fiscales", nivel: "editar", seccion: "fiscal", requiere: ["ver_fiscal"] },
+    { key: "ver_cheques", label: "Ver los cheques", nivel: "ver", seccion: "cheques" },
+    { key: "ver_documentos", label: "Ver los documentos y contratos", nivel: "ver", seccion: "documentos" },
+    { key: "ver_tareas", label: "Ver las tareas", nivel: "ver", seccion: "tareas" },
+    { key: "ver_recurrentes", label: "Ver los recurrentes", nivel: "ver", seccion: "recurrentes" },
+    { key: "recurrentes", label: "Crear y modificar recurrentes", nivel: "editar", seccion: "recurrentes", requiere: ["ver_recurrentes"] },
+    { key: "ver_contactos", label: "Ver los contactos", nivel: "ver", seccion: "contactos" },
+    { key: "contactos", label: "Cargar y editar contactos", nivel: "editar", seccion: "contactos", requiere: ["ver_contactos"] },
+    { key: "calendario", label: "Catálogo de obligaciones, calendario oficial y feriados", nivel: "total", seccion: "ajustes" },
+    { key: "cargar", label: "Cargar y editar (vencimientos, pagos, cheques, documentos, tareas)", nivel: "editar", seccion: "general" },
+    { key: "cumplir", label: "Registrar presentaciones y pagos, marcar cumplido, reabrir o cancelar", nivel: "editar", seccion: "general" },
+    { key: "eliminar", label: "Eliminar ítems, recurrentes y contactos", nivel: "total", seccion: "general" },
+    { key: "exportar", label: "Exportar a Excel e imprimir", nivel: "ver", seccion: "general" },
+  ],
+  cancelaciones: [
+    { key: "ver", label: "Ver las solicitudes y su detalle", nivel: "ver", seccion: "bandeja" },
+    { key: "resolver", label: "Analizar, aceptar o rechazar (constancia y notas internas)", nivel: "editar", seccion: "bandeja" },
+    { key: "enviar", label: "Enviar a Central de Turnos (o retirarla)", nivel: "editar", seccion: "bandeja", requiere: ["resolver"] },
+    { key: "eliminar", label: "Eliminar solicitudes mal cargadas", nivel: "total", seccion: "bandeja" },
+    { key: "exportar", label: "Exportar a Excel", nivel: "ver", seccion: "bandeja" },
+    { key: "ver_historial", label: "Ver el historial de movimientos", nivel: "ver", seccion: "historial" },
+  ],
+  turnos: [
+    { key: "ver", label: "Ver las agendas por cancelar y las confirmadas", nivel: "ver", seccion: "bandeja" },
+    { key: "cancelar", label: "Confirmar que la agenda quedó cancelada (y deshacer)", nivel: "editar", seccion: "bandeja" },
+    { key: "devolver", label: "Devolver a Cancelaciones Médicos", nivel: "editar", seccion: "bandeja" },
+    { key: "exportar", label: "Exportar a Excel", nivel: "ver", seccion: "bandeja" },
+    { key: "ver_historial", label: "Ver el historial de movimientos", nivel: "ver", seccion: "historial" },
+  ],
+  inventario: [
+    { key: "ver", label: "Ver los equipos y su historia", nivel: "ver", seccion: "equipos" },
+    { key: "cargar", label: "Dar de alta, editar y trasladar equipos", nivel: "editar", seccion: "equipos" },
+    { key: "importar", label: "Importar desde Excel (carga masiva)", nivel: "total", seccion: "equipos", requiere: ["cargar"] },
+    { key: "eliminar", label: "Dar de baja y eliminar equipos", nivel: "total", seccion: "equipos" },
+    { key: "exportar", label: "Exportar a Excel / CSV", nivel: "ver", seccion: "equipos" },
+    { key: "ver_controles", label: "Ver el plan de controles", nivel: "ver", seccion: "controles" },
+    { key: "configurar", label: "Definir qué se revisa en cada tipo de equipo", nivel: "total", seccion: "controles", requiere: ["ver_controles"] },
+    { key: "ver_fallas", label: "Ver fallas y reparaciones", nivel: "ver", seccion: "fallas" },
+    { key: "ver_historial", label: "Ver el historial de controles", nivel: "ver", seccion: "historial" },
+    { key: "controlar", label: "Registrar controles, fallas y reparaciones", nivel: "editar", seccion: "general" },
   ],
   instructivos: [
-    { key: "ver", label: "Ver y consultar instructivos", nivel: "ver" },
-    { key: "cargar", label: "Publicar y modificar instructivos", nivel: "editar" },
-    { key: "eliminar", label: "Eliminar instructivos", nivel: "total" },
+    { key: "ver", label: "Ver y consultar instructivos", nivel: "ver", seccion: "inicio" },
+    { key: "cargar", label: "Publicar y modificar instructivos", nivel: "editar", seccion: "inicio" },
+    { key: "eliminar", label: "Eliminar instructivos", nivel: "total", seccion: "inicio" },
   ],
 };
 
@@ -175,11 +234,23 @@ export function accionesDeNivel(modulo: string, nivel: Level): string[] {
   return (ACCIONES[modulo] ?? []).filter((a) => RANGO[a.nivel] <= RANGO[nivel]).map((a) => a.key);
 }
 
-/** Ordena según el catálogo y siempre incluye "ver". */
+/** Ordena según el catálogo, siempre incluye "ver" y saca lo que no cumple sus requisitos (igual que la API). */
 export function ordenarAcciones(modulo: string, lista: string[]): string[] {
   const set = new Set([...lista, "ver"]);
-  return (ACCIONES[modulo] ?? []).map((a) => a.key).filter((k) => set.has(k));
+  const catalogo = ACCIONES[modulo] ?? [];
+  for (let cambio = true; cambio; ) {
+    cambio = false;
+    for (const a of catalogo) if (set.has(a.key) && a.requiere?.some((r) => !set.has(r))) (set.delete(a.key), (cambio = true));
+  }
+  return catalogo.map((a) => a.key).filter((k) => set.has(k));
 }
+
+/** Solapas de un módulo con sus acciones. */
+export function seccionesDe(modulo: string): (Seccion & { acciones: AccionDef[] })[] {
+  return (SECCIONES[modulo] ?? []).map((s) => ({ ...s, acciones: (ACCIONES[modulo] ?? []).filter((a) => a.seccion === s.key) })).filter((s) => s.acciones.length);
+}
+
+export const accionDef = (modulo: string, key: string) => (ACCIONES[modulo] ?? []).find((a) => a.key === key);
 
 export function mismasAcciones(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((x, i) => x === b[i]);

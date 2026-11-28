@@ -68,7 +68,7 @@ export default function CentralTurnosPage() {
         {(
           [
             ["bandeja", `Bandeja${porCancelar.length ? ` · ${porCancelar.length} por cancelar` : ""}`],
-            ["historial", "Historial"],
+            ...(puede.historialCentral ? [["historial", "Historial"]] : []),
           ] as [Vista, string][]
         ).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={vista === id} className={`gm-tab${vista === id ? " is-active" : ""}`} onClick={() => setVista(id)}>
@@ -80,7 +80,7 @@ export default function CentralTurnosPage() {
       {error && <div className="form-error">{error}</div>}
       {!lista && !error && <div className="skeleton" style={{ height: 160 }} />}
       {lista && vista === "bandeja" && <Central filas={filas} puede={puede} vista={vistaCentral} setVista={setVistaCentral} urgentes={urgentes} setUrgentes={setUrgentes} onAbrir={setAbierta} onCambio={() => void cargar()} />}
-      {lista && vista === "historial" && <Historial filas={filas} exportar={puede.exportarCentral} onAbrir={setAbierta} />}
+      {lista && vista === "historial" && puede.historialCentral && <Historial filas={filas} exportar={puede.exportarCentral} onAbrir={setAbierta} />}
 
       {abierta != null && <DetalleModal id={abierta} modo="central" puede={puede} onClose={() => setAbierta(null)} onCambio={() => void cargar()} onAbrir={setAbierta} />}
     </div>

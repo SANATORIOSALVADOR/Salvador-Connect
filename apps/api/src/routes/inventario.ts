@@ -6,6 +6,7 @@ import {
   canWriteSector,
   hoyIso,
   ownSectorIds,
+  can,
   requireAccion,
   requireAuth,
   requireModuleAccess,
@@ -539,6 +540,8 @@ router.post(
 /** Registro de todos los equipos visibles (para el seguimiento y para exportar). */
 router.get(
   "/inventario/registros",
+  // Lo usan las solapas Fallas e Historial: hace falta ver alguna de las dos.
+  (req, res, next) => (can(req.authUser, "inventario", "ver_fallas") || can(req.authUser, "inventario", "ver_historial") ? next() : void res.status(403).json({ message: "Tu permiso no incluye esta solapa.", accion: "ver_historial" })),
   h(async (req, res) => {
     const desde = fechaValida(req.query.desde);
     const hasta = fechaValida(req.query.hasta);

@@ -11,13 +11,29 @@ export type Me = { id: number; name: string; role: string; acciones?: Record<str
  *  - «cancelaciones» (recibe los pedidos): resolver = analizar, aceptar / rechazar y enviar a Central; eliminar.
  *  - «turnos» (Central de Turnos): cancelar = confirmar la agenda cancelada, deshacer o devolver.
  */
-export type Puede = { resolver: boolean; eliminar: boolean; exportar: boolean; cancelar: boolean; exportarCentral: boolean; verCancelaciones: boolean; verCentral: boolean };
+export type Puede = {
+  resolver: boolean;
+  enviar: boolean;
+  eliminar: boolean;
+  exportar: boolean;
+  historial: boolean;
+  cancelar: boolean;
+  devolver: boolean;
+  exportarCentral: boolean;
+  historialCentral: boolean;
+  verCancelaciones: boolean;
+  verCentral: boolean;
+};
 
 export function puedeDe(me: Me | null): Puede {
   const sa = me?.role === "superadmin";
-  const a = (m: string) => (sa ? ["ver", "exportar", "resolver", "eliminar", "cancelar"] : (me?.acciones?.[m] ?? []));
+  const a = (m: string) => (sa ? ["ver", "exportar", "resolver", "enviar", "eliminar", "ver_historial", "cancelar", "devolver"] : (me?.acciones?.[m] ?? []));
   return {
     resolver: a("cancelaciones").includes("resolver"),
+    enviar: a("cancelaciones").includes("enviar"),
+    historial: a("cancelaciones").includes("ver_historial"),
+    devolver: a("turnos").includes("devolver"),
+    historialCentral: a("turnos").includes("ver_historial"),
     eliminar: a("cancelaciones").includes("eliminar"),
     exportar: a("cancelaciones").includes("exportar"),
     verCancelaciones: a("cancelaciones").includes("ver"),

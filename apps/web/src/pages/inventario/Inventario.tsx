@@ -136,7 +136,7 @@ export default function Inventario() {
   // ---------- permisos ----------
   const acc = useMemo(() => {
     if (!me) return [] as string[];
-    if (me.role === "superadmin") return ["ver", "exportar", "controlar", "cargar", "importar", "eliminar", "configurar"];
+    if (me.role === "superadmin") return ["ver", "exportar", "controlar", "cargar", "importar", "eliminar", "configurar", "ver_controles", "ver_fallas", "ver_historial"];
     return me.acciones?.inventario ?? [];
   }, [me]);
   const permisos: Permisos = {
@@ -147,6 +147,13 @@ export default function Inventario() {
     exportar: acc.includes("exportar"),
     configurar: acc.includes("configurar"),
   };
+  // Solapas según el permiso (Equipos es la principal).
+  const verSolapa: Record<Tab, boolean> = { equipos: true, controles: acc.includes("ver_controles"), fallas: acc.includes("ver_fallas"), historial: acc.includes("ver_historial") };
+  useEffect(() => {
+    if (me && !verSolapa[tab]) setTab("equipos");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me, acc, tab]);
+  const irSolapa = (t: Tab) => verSolapa[t] && setTab(t);
   const propios = useMemo(() => {
     const sc = me?.role === "superadmin" ? undefined : me?.scopes?.inventario;
     return sc && sc.alcance !== "todos" ? sc.sectorIds : null;
@@ -316,7 +323,7 @@ export default function Inventario() {
             ["fallas", `Fallas${kpi.falla + kpi.reparacion ? ` · ${kpi.falla + kpi.reparacion}` : ""}`],
             ["historial", "Historial"],
           ] as [Tab, string][]
-        ).map(([id, label]) => (
+        ).filter(([id]) => verSolapa[id]).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={`gm-tab${tab === id ? " is-active" : ""}`} onClick={() => setTab(id)}>{label}</button>
         ))}
       </div>
@@ -328,9 +335,9 @@ export default function Inventario() {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
             <Kpi label="Equipos" valor={kpi.total} nota="activos (sin bajas)" onClick={limpiar} />
             <Kpi label="Operativos" valor={kpi.operativos} tono="ok" onClick={() => { limpiar(); setEstado("operativo"); }} />
-            <Kpi label="Con falla" valor={kpi.falla} tono={kpi.falla ? "alerta" : undefined} onClick={() => setTab("fallas")} />
-            <Kpi label="En reparación" valor={kpi.reparacion} nota="o fuera de servicio" onClick={() => setTab("fallas")} />
-            <Kpi label="Controles vencidos" valor={kpi.vencidos} tono={kpi.vencidos ? "alerta" : undefined} onClick={() => setTab("controles")} />
+            <Kpi label="Con falla" valor={kpi.falla} tono={kpi.falla ? "alerta" : undefined} onClick={() => irSolapa("fallas")} />
+            <Kpi label="En reparación" valor={kpi.reparacion} nota="o fuera de servicio" onClick={() => irSolapa("fallas")} />
+            <Kpi label="Controles vencidos" valor={kpi.vencidos} tono={kpi.vencidos ? "alerta" : undefined} onClick={() => irSolapa("controles")} />
             <Kpi label="Controles esta semana" valor={kpi.semana} onClick={() => { limpiar(); setControl("semana"); }} />
           </div>
 
@@ -476,7 +483,7 @@ export default function Inventario() {
         </>
       )}
 
-      {tab === "controles" && items && (
+      {tab === "controles" && verSolapa.controles && items && (
         <Controles
           items={items}
           hoy={hoy}
@@ -487,7 +494,7 @@ export default function Inventario() {
           onRonda={setRonda}
         />
       )}
-      {tab === "fallas" && items && (
+      {tab === "fallas" && verSolapa.fallas && items && (
         <Fallas
           items={items}
           hoy={hoy}
@@ -498,7 +505,7 @@ export default function Inventario() {
           onReportar={() => setElegir(true)}
         />
       )}
-      {tab === "historial" && items && <Historial items={items} permisos={permisos} onAbrir={setDetalle} />}
+      {tab === "historial" && verSolapa.historial && items && <Historial items={items} permisos={permisos} onAbrir={setDetalle} />}
 
       {detalle !== null && (
         <EquipoDetalleModal

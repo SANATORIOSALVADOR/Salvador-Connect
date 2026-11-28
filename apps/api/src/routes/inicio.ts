@@ -1,10 +1,10 @@
 import { Router, type IRouter } from "express";
 import fs from "node:fs";
 import path from "node:path";
-import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { admItemsTable, admObligacionesTable, db, guardiasTable, sectorsTable, usersTable } from "@salvador/db";
 import { can, ownSectorIds, hasModule, levelOf, requireAuth } from "../lib/auth";
-import { aplicaEnMes, calendarioDelAnio, isoDate } from "../lib/administracion";
+import { aplicaEnMes, calendarioDelAnio, isoDate, tiposAdmVisibles, veTipoAdm } from "../lib/administracion";
 import { resumenInventario } from "../lib/inventario";
 import { resumenCancelaciones } from "../lib/cancelaciones";
 import { addDaysIso, coberturaDia, fmtHM, guardiasEntre, horizonte, isoLocal, sectoresDeGuardia } from "../lib/cobertura";
@@ -86,10 +86,12 @@ router.get("/inicio", requireAuth, async (req, res): Promise<void> => {
 
     // ----- Administración -----
     if (hasModule(user, "administracion")) {
+      // Solo lo de las solapas que ve (ej. sin «Cheques» no aparecen cheques).
+      const tiposVis = tiposAdmVisibles(user);
       const pendientes = await db
         .select()
         .from(admItemsTable)
-        .where(and(eq(admItemsTable.estado, "pendiente"), lte(admItemsTable.fecha, addDaysIso(hoy, 45))))
+        .where(and(eq(admItemsTable.estado, "pendiente"), lte(admItemsTable.fecha, addDaysIso(hoy, 45)), inArray(admItemsTable.tipo, tiposVis.length ? tiposVis : ["-"])))
         .orderBy(asc(admItemsTable.fecha), asc(admItemsTable.hora));
       const fin7 = addDaysIso(hoy, 6);
       const nombre = user.name.trim().toLowerCase();
@@ -132,7 +134,7 @@ router.get("/inicio", requireAuth, async (req, res): Promise<void> => {
       const fiscalMes = await db
         .select({ estado: admItemsTable.estado, fecha: admItemsTable.fecha })
         .from(admItemsTable)
-        .where(and(eq(admItemsTable.tipo, "fiscal"), gte(admItemsTable.fecha, `${periodo}-01`), lte(admItemsTable.fecha, isoDate(anio, mes, 31))));
+        .where(and(eq(admItemsTable.tipo, "fiscal"), gte(admItemsTable.fecha, `${periodo}-01`), lte(admItemsTable.fecha, isoDate(anio, mes, 31)), veTipoAdm(user, "fiscal") ? undefined : sql`false`));
       const obligs = (await db.select().from(admObligacionesTable).where(eq(admObligacionesTable.activo, true))).filter((o) => aplicaEnMes(o, mes));
       const cal = await calendarioDelAnio(anio);
       const verificadas = obligs.filter((o) => cal.get(`${o.id}:${anio}:${mes}`)?.verificadoAt).length;

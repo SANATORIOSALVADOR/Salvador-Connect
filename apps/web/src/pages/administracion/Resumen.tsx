@@ -27,6 +27,8 @@ export default function Resumen() {
   if (error) return <div className="form-error">{error}</div>;
   if (!data) return <div style={S.muted}>{cargando ? "Cargando…" : ""}</div>;
 
+  // Solo los cuadros de las solapas que ve (la API ya no manda lo demás).
+  const sol = permisos.solapas;
   const pend = data.pendientes;
   const vencidos = pend.filter((i) => i.fecha < hoy);
   const deHoy = pend.filter((i) => i.fecha === hoy);
@@ -87,18 +89,18 @@ export default function Resumen() {
       )}
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12 }}>
-        <Kpi label="Vencidos" valor={vencidos.length} tono={vencidos.length ? "alerta" : "ok"} nota={vencidos.length ? "Requieren atención" : "Todo al día"} onClick={() => irA("agenda")} />
-        <Kpi label="Para hoy" valor={deHoy.length} nota={deHoy.length ? deHoy[0].titulo : "Nada para hoy"} onClick={() => irA("agenda")} />
-        <Kpi label="Próximos 7 días" valor={semana.length} onClick={() => irA("agenda")} />
-        <Kpi label={`Fiscal · ${MESES[mes - 1]}`} valor={`${f.cumplidos}/${Math.max(0, f.total - f.cancelados)}`} nota={f.vencidos ? `${f.vencidos} vencido${f.vencidos === 1 ? "" : "s"}` : `${fiscalPct}% cumplido`} tono={f.vencidos ? "alerta" : undefined} onClick={() => irA("fiscal")} />
-        <Kpi label="Cheques a pagar · 7 días" valor={emit7.total ? formatMonto(emit7.total).replace(/,\d\d$/, "") : "—"} nota={`${emitidos.length} emitido${emitidos.length === 1 ? "" : "s"} · ${recibidos.length} a cobrar`} onClick={() => irA("cheques")} />
-        <Kpi label="Tareas abiertas" valor={data.tareas.length} nota={data.tareas.filter((t) => t.fecha <= hoy).length ? `${data.tareas.filter((t) => t.fecha <= hoy).length} para hoy o atrasadas` : undefined} onClick={() => irA("tareas")} />
+        <Kpi label="Vencidos" valor={vencidos.length} tono={vencidos.length ? "alerta" : "ok"} nota={vencidos.length ? "Requieren atención" : "Todo al día"} onClick={sol.agenda ? () => irA("agenda") : undefined} />
+        <Kpi label="Para hoy" valor={deHoy.length} nota={deHoy.length ? deHoy[0].titulo : "Nada para hoy"} onClick={sol.agenda ? () => irA("agenda") : undefined} />
+        <Kpi label="Próximos 7 días" valor={semana.length} onClick={sol.agenda ? () => irA("agenda") : undefined} />
+        {sol.fiscal && <Kpi label={`Fiscal · ${MESES[mes - 1]}`} valor={`${f.cumplidos}/${Math.max(0, f.total - f.cancelados)}`} nota={f.vencidos ? `${f.vencidos} vencido${f.vencidos === 1 ? "" : "s"}` : `${fiscalPct}% cumplido`} tono={f.vencidos ? "alerta" : undefined} onClick={() => irA("fiscal")} />}
+        {sol.cheques && <Kpi label="Cheques a pagar · 7 días" valor={emit7.total ? formatMonto(emit7.total).replace(/,\d\d$/, "") : "—"} nota={`${emitidos.length} emitido${emitidos.length === 1 ? "" : "s"} · ${recibidos.length} a cobrar`} onClick={() => irA("cheques")} />}
+        {sol.tareas && <Kpi label="Tareas abiertas" valor={data.tareas.length} nota={data.tareas.filter((t) => t.fecha <= hoy).length ? `${data.tareas.filter((t) => t.fecha <= hoy).length} para hoy o atrasadas` : undefined} onClick={() => irA("tareas")} />}
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))", gap: 16, alignItems: "start" }}>
         <Seccion
           titulo="Qué viene"
-          extra={<button type="button" className="btn btn-quiet" style={{ fontSize: 12.5 }} onClick={() => irA("agenda")}>Ver agenda <ArrowRight size={14} /></button>}
+          extra={sol.agenda ? <button type="button" className="btn btn-quiet" style={{ fontSize: 12.5 }} onClick={() => irA("agenda")}>Ver agenda <ArrowRight size={14} /></button> : undefined}
         >
           {pend.length === 0 ? (
             <Vacio titulo="Nada pendiente en los próximos 45 días" accion={permisos.editar ? <button type="button" className="btn btn-primary" onClick={() => nuevo()}>Cargar algo</button> : undefined} />
@@ -114,7 +116,7 @@ export default function Resumen() {
         </Seccion>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
-          <Seccion titulo={`Control fiscal de ${MESES[mes - 1].toLowerCase()}`} extra={<button type="button" className="btn btn-quiet" style={{ fontSize: 12.5 }} onClick={() => irA("fiscal")}>Abrir <ArrowRight size={14} /></button>}>
+          {sol.fiscal && <Seccion titulo={`Control fiscal de ${MESES[mes - 1].toLowerCase()}`} extra={<button type="button" className="btn btn-quiet" style={{ fontSize: 12.5 }} onClick={() => irA("fiscal")}>Abrir <ArrowRight size={14} /></button>}>
             <div style={{ height: 10, borderRadius: 999, background: "hsl(var(--muted))", overflow: "hidden" }} role="progressbar" aria-valuenow={fiscalPct} aria-valuemin={0} aria-valuemax={100} aria-label="Obligaciones cumplidas">
               <div style={{ width: `${fiscalPct}%`, height: "100%", background: "#0ca30c", borderRadius: 999 }} />
             </div>
@@ -128,9 +130,9 @@ export default function Resumen() {
                 {f.estimadas} fecha{f.estimadas === 1 ? "" : "s"} todavía {f.estimadas === 1 ? "es" : "son"} estimada{f.estimadas === 1 ? "" : "s"}: verificalas con el calendario oficial en la pestaña Fiscal.
               </p>
             )}
-          </Seccion>
+          </Seccion>}
 
-          <Seccion titulo="Cheques próximos" extra={<button type="button" className="btn btn-quiet" style={{ fontSize: 12.5 }} onClick={() => irA("cheques")}>Ver todos <ArrowRight size={14} /></button>}>
+          {sol.cheques && <Seccion titulo="Cheques próximos" extra={<button type="button" className="btn btn-quiet" style={{ fontSize: 12.5 }} onClick={() => irA("cheques")}>Ver todos <ArrowRight size={14} /></button>}>
             {data.cheques.length === 0 ? (
               <div style={S.small}>No hay cheques pendientes.</div>
             ) : (
@@ -140,9 +142,9 @@ export default function Resumen() {
                 ))}
               </div>
             )}
-          </Seccion>
+          </Seccion>}
 
-          <Seccion titulo="Tareas" extra={<button type="button" className="btn btn-quiet" style={{ fontSize: 12.5 }} onClick={() => irA("tareas")}>Ver todas <ArrowRight size={14} /></button>}>
+          {sol.tareas && <Seccion titulo="Tareas" extra={<button type="button" className="btn btn-quiet" style={{ fontSize: 12.5 }} onClick={() => irA("tareas")}>Ver todas <ArrowRight size={14} /></button>}>
             {data.tareas.length === 0 ? (
               <div style={S.small}>No hay tareas abiertas.</div>
             ) : (
@@ -152,7 +154,7 @@ export default function Resumen() {
                 ))}
               </div>
             )}
-          </Seccion>
+          </Seccion>}
         </div>
       </div>
     </div>

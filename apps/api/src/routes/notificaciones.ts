@@ -4,6 +4,7 @@ import { admItemsTable, db, guardiasAuditoriaTable, userModulesTable, usersTable
 import { can, hasModule, ownSectorIds, requireAuth, visibleSectorIds } from "../lib/auth";
 import { resumenInventario } from "../lib/inventario";
 import { resumenCancelaciones } from "../lib/cancelaciones";
+import { tiposAdmVisibles } from "../lib/administracion";
 import { addDaysIso, coberturaDia, fmtHM, guardiasEntre, horasEnRango, horizonte, isoLocal, sectoresDeGuardia } from "../lib/cobertura";
 
 // Campanita y gráficos del Resumen. Todo se calcula en el momento según los módulos de cada persona.
@@ -35,10 +36,11 @@ router.get("/notificaciones", requireAuth, async (req, res): Promise<void> => {
 
     // Vencimientos: vencidos y los que entran en su período de aviso.
     if (hasModule(user, "administracion")) {
+      const tiposVis = tiposAdmVisibles(user);
       const items = await db
         .select()
         .from(admItemsTable)
-        .where(and(eq(admItemsTable.estado, "pendiente"), lte(admItemsTable.fecha, addDaysIso(hoy, 120))))
+        .where(and(eq(admItemsTable.estado, "pendiente"), lte(admItemsTable.fecha, addDaysIso(hoy, 120)), inArray(admItemsTable.tipo, tiposVis.length ? tiposVis : ["-"])))
         .orderBy(asc(admItemsTable.fecha));
       for (const it of items) {
         const dias = Math.round((Date.parse(it.fecha) - Date.parse(hoy)) / 86_400_000);
@@ -125,7 +127,7 @@ router.get("/notificaciones", requireAuth, async (req, res): Promise<void> => {
       if (c && verCan) {
         if (c.pendientes) out.push({ id: `can-nuevas-${hoy}-${c.pendientes}-${c.excepcionales}`, modulo: "cancelaciones", nivel: "alta", titulo: c.pendientes === 1 ? "Nueva solicitud de cancelación de agenda" : `${c.pendientes} solicitudes de cancelación de agenda nuevas`, detalle: c.excepcionales ? `${c.excepcionales} con menos de 15 días hábiles. Abrilas para analizarlas.` : "Abrilas para analizarlas.", fecha: hoy, link: "/cancelaciones?estado=pendiente" });
         if (c.enAnalisis) out.push({ id: `can-analisis-${hoy}-${c.enAnalisis}`, modulo: "cancelaciones", nivel: "media", titulo: c.enAnalisis === 1 ? "1 solicitud en análisis sin decidir" : `${c.enAnalisis} solicitudes en análisis sin decidir`, detalle: "Aceptalas o rechazalas.", fecha: hoy, link: "/cancelaciones?estado=en_analisis" });
-        if (c.porEnviar) out.push({ id: `can-enviar-${hoy}-${c.porEnviar}`, modulo: "cancelaciones", nivel: "media", titulo: c.porEnviar === 1 ? "1 aceptada sin enviar a Central de Turnos" : `${c.porEnviar} aceptadas sin enviar a Central de Turnos`, detalle: "Enviala con una nota interna para que cancelen la agenda.", fecha: hoy, link: "/cancelaciones?estado=aceptada" });
+        if (c.porEnviar && can(user, "cancelaciones", "enviar")) out.push({ id: `can-enviar-${hoy}-${c.porEnviar}`, modulo: "cancelaciones", nivel: "media", titulo: c.porEnviar === 1 ? "1 aceptada sin enviar a Central de Turnos" : `${c.porEnviar} aceptadas sin enviar a Central de Turnos`, detalle: "Enviala con una nota interna para que cancelen la agenda.", fecha: hoy, link: "/cancelaciones?estado=aceptada" });
         if (c.confirmadas) out.push({ id: `can-conf-${c.ultimaConfirmada ?? hoy}`, modulo: "cancelaciones", nivel: "info", titulo: c.confirmadas === 1 ? "Central de Turnos confirmó 1 agenda cancelada" : `Central de Turnos confirmó ${c.confirmadas} agendas canceladas`, detalle: "En los últimos 3 días.", fecha: hoy, link: "/cancelaciones?estado=agenda_cancelada" });
       }
       if (c && verTur && c.porCancelar) out.push({ id: `tur-${hoy}-${c.porCancelar}-${c.urgentesCentral}`, modulo: "turnos", nivel: "alta", titulo: c.porCancelar === 1 ? "1 agenda pendiente de cancelar" : `${c.porCancelar} agendas pendientes de cancelar`, detalle: c.urgentesCentral ? `${c.urgentesCentral} empieza${c.urgentesCentral === 1 ? "" : "n"} en los próximos 3 días. Cancelalas y confirmalo.` : "Cancelalas en el sistema de agendas y confirmalo.", fecha: hoy, link: "/turnos" });
@@ -218,10 +220,11 @@ router.get("/dashboard/graficos", requireAuth, async (req, res): Promise<void> =
       base.setDate(base.getDate() - ((base.getDay() + 6) % 7));
       const lunes = isoLocal(base);
       const fin = addDaysIso(lunes, 6 * 7 - 1);
+      const tiposVis = tiposAdmVisibles(user);
       const items = await db
         .select({ dueDate: admItemsTable.fecha })
         .from(admItemsTable)
-        .where(and(lte(admItemsTable.fecha, fin), eq(admItemsTable.estado, "pendiente")));
+        .where(and(lte(admItemsTable.fecha, fin), eq(admItemsTable.estado, "pendiente"), inArray(admItemsTable.tipo, tiposVis.length ? tiposVis : ["-"])));
       out.vencimientos = Array.from({ length: 6 }, (_, i) => {
         const desde = addDaysIso(lunes, i * 7);
         const hasta = addDaysIso(desde, 6);
