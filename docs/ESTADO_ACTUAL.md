@@ -63,3 +63,4 @@
 
 - Layout reforzado con CSS `OFFSET FORZADO SIDEBAR` en `index.css` (en pantallas ≤ 900 px el contenido usa todo el ancho)
 - Preferir estilos inline en grillas de calendario para evitar regresiones del build
+- **Guardias — usuario «solo calendario»** (nov-2026): la acción «ver» de Guardias es solo el calendario; el Registro es su propia acción. Con nivel Ver y solo «ver» tildado, la persona ve únicamente el calendario (pensado para una computadora fija en el sector). Sin el módulo Inicio, al entrar va directo a su módulo. Migración 0015.

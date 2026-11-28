@@ -40,6 +40,12 @@ Estilos de estado en línea: el CSS del build fija `background` / `border` de `.
 
 ## Permisos
 
+- Acciones: `ver` = **solo el calendario** y quién está de guardia (lo mínimo) · `registro` = solapa Registro ·
+  `estadisticas` · `exportar` · `cargar` · `copiar` · `historial` · `eliminar` · `horarios` · `profesionales`.
+  **Solo calendario** (ej. computadora fija en el sector): nivel Ver con únicamente la acción «ver» → sin barra de solapas.
+  Quien no tiene el módulo Inicio entra directo a su primer módulo (`InicioOPrimerModulo` en `App.tsx`).
+  Migración 0015 sumó `registro` a quienes ya tenían acciones a medida con `ver`.
+
 - Nivel en el módulo (Ver / Cargar y editar / Control total) + **alcance por sector** del permiso de Guardias:
   todos · ve todo y trabaja en sus sectores · solo sus sectores (no ve nada de otros sectores).
 - Profesionales: la lista de nombres es común (se necesita para cargar); el contador de guardias cuenta solo lo visible y

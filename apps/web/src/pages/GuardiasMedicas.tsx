@@ -233,10 +233,10 @@ export default function GuardiasMedicas() {
       const acc =
         me.acciones?.guardias ??
         (levelRank(me, "guardias") >= 3
-          ? ["ver", "estadisticas", "exportar", "cargar", "copiar", "historial", "eliminar", "horarios", "profesionales"]
+          ? ["ver", "registro", "estadisticas", "exportar", "cargar", "copiar", "historial", "eliminar", "horarios", "profesionales"]
           : levelRank(me, "guardias") >= 2
-            ? ["ver", "estadisticas", "exportar", "cargar", "copiar", "historial"]
-            : ["ver", "estadisticas", "exportar"]);
+            ? ["ver", "registro", "estadisticas", "exportar", "cargar", "copiar", "historial"]
+            : ["ver", "registro", "estadisticas", "exportar"]);
       setAcciones(acc);
       setCanWrite(acc.includes("cargar"));
       setCanTotal(acc.includes("eliminar"));
@@ -314,6 +314,11 @@ export default function GuardiasMedicas() {
     if (acciones.includes("historial") && tab === "registro") void loadAudit();
     if (tab === "config") void loadProfList();
   }, [acciones, tab, loadAudit, loadProfList]);
+
+  // Sin permiso de Registro (ej. usuario "solo calendario"), un link con ?buscar= cae en el calendario.
+  useEffect(() => {
+    if (acciones.length && tab === "registro" && !acciones.includes("registro")) setTab("calendario");
+  }, [acciones, tab]);
 
   // Guardias ya cargadas el día que se está cargando (panel lateral de "Carga nueva").
   const [cargaDia, setCargaDia] = useState<Guardia[]>([]);
@@ -501,6 +506,15 @@ export default function GuardiasMedicas() {
       return { cfg, list, uncovered: required && list.length === 0 };
     });
   }, [nowItems, now, activeConfigs]);
+
+  // Solapas según las acciones del permiso. Con solo «ver» queda únicamente el calendario (sin barra de solapas).
+  const solapas = [
+    ["calendario", "Calendario"],
+    ...(canWrite ? [["carga", "Carga nueva"]] : []),
+    ...(puede("registro") ? [["registro", "Registro"]] : []),
+    ...(puede("estadisticas") ? [["stats", "Estadísticas"]] : []),
+    ...(puede("horarios") || puede("profesionales") ? [["config", "Configuración"]] : []),
+  ] as [typeof tab, string][];
 
   // ---------- acciones ----------
 
@@ -786,17 +800,13 @@ export default function GuardiasMedicas() {
           <h1 className="page-title">Guardias Médicas</h1>
           <p className="page-subtitle">Cobertura por sector, carga y productividad.</p>
         </div>
-        <div className="gm-tabs" role="tablist" style={{ flexWrap: "wrap" }}>
-          {([
-            ["calendario", "Calendario"],
-            ...(canWrite ? [["carga", "Carga nueva"]] : []),
-            ["registro", "Registro"],
-            ...(puede("estadisticas") ? [["stats", "Estadísticas"]] : []),
-            ...(puede("horarios") || puede("profesionales") ? [["config", "Configuración"]] : []),
-          ] as [typeof tab, string][]).map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={tab === id} className={`gm-tab${tab === id ? " is-active" : ""}`} onClick={() => setTab(id)}>{label}</button>
-          ))}
-        </div>
+        {solapas.length > 1 && (
+          <div className="gm-tabs" role="tablist" style={{ flexWrap: "wrap" }}>
+            {solapas.map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} className={`gm-tab${tab === id ? " is-active" : ""}`} onClick={() => setTab(id)}>{label}</button>
+            ))}
+          </div>
+        )}
       </div>
 
       {error && (
@@ -1017,7 +1027,7 @@ export default function GuardiasMedicas() {
         </div>
       )}
 
-      {tab === "registro" && (
+      {tab === "registro" && puede("registro") && (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div className="card gm-table-wrap">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, flexWrap: "wrap", gap: 10 }}>

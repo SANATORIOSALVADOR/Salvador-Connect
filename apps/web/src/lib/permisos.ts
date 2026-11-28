@@ -59,7 +59,7 @@ export const MODULES: { key: string; label: string; grupo: Grupo; descripcion: s
     levels: ["ver", "editar", "total"],
     sectores: true,
     can: {
-      ver: "Ver calendario, quién está de guardia ahora, registro y estadísticas; exportar CSV.",
+      ver: "Ver calendario, quién está de guardia ahora, registro y estadísticas; exportar CSV. Destildando acciones puede quedar solo el calendario.",
       editar: "Además: cargar y modificar guardias, copiar semana o mes, ver el historial de cambios.",
       total: "Además: eliminar guardias y configurar horarios de sectores y datos de profesionales.",
     },
@@ -120,7 +120,8 @@ export const ACCIONES: Record<string, { key: string; label: string; nivel: Level
   dashboard: [{ key: "ver", label: "Ver la pantalla de inicio", nivel: "ver" }],
   liquidacion: [{ key: "ver", label: "Ver el módulo", nivel: "ver" }],
   guardias: [
-    { key: "ver", label: "Ver calendario, registro y quién está de guardia", nivel: "ver" },
+    { key: "ver", label: "Ver el calendario y quién está de guardia (sin tildar nada más = solo calendario)", nivel: "ver" },
+    { key: "registro", label: "Ver el registro (tabla del mes y búsqueda por profesional)", nivel: "ver" },
     { key: "estadisticas", label: "Ver estadísticas de productividad", nivel: "ver" },
     { key: "exportar", label: "Exportar CSV e imprimir", nivel: "ver" },
     { key: "cargar", label: "Cargar y modificar guardias", nivel: "editar" },

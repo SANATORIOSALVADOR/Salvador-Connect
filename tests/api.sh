@@ -208,6 +208,11 @@ X="$(jget "d.find(u=>u.id===$GID).perfilId")|$(jget "d.find(u=>u.id===$GID).perm
 [ "$X" = "null|editar|$GC" ] && ok "la persona conserva sus permisos y sectores ($X)" || bad "materializa" "$X"
 
 echo "== Acciones concretas por módulo"
+check "Guardias solo calendario (solo la acción 'ver')" 201 "$(req $A POST /users "{\"name\":\"Pantalla Guardia\",\"username\":\"solocal\",\"password\":\"prueba123\",\"permissions\":{\"guardias\":\"ver\"},\"acciones\":{\"guardias\":[\"ver\"]}}")"
+X=$(jget "d.acciones.guardias.join(',')"); [ "$X" = "ver" ] && ok "queda solo el calendario ($X)" || bad "solo calendario" "$X"
+SC=$T/ck_solocal; req $SC POST /auth/login '{"username":"solocal","password":"prueba123"}' >/dev/null
+check "solo calendario: ve las guardias del mes" 200 "$(req $SC GET '/guardias?month=2026-11')"
+check "solo calendario: no carga" 403 "$(req $SC POST /guardias "{\"sectorId\":$GC,\"date\":\"2026-11-25\",\"startTime\":\"08:00\",\"endTime\":\"16:00\",\"professionalName\":\"Paz Lía\"}")"
 check "Ver + la acción 'cargar'" 201 "$(req $A POST /users "{\"name\":\"Acc Uno\",\"username\":\"accuno\",\"password\":\"prueba123\",\"permissions\":{\"guardias\":\"ver\"},\"acciones\":{\"guardias\":[\"ver\",\"cargar\"]}}")"
 X=$(jget "d.acciones.guardias.join(',')"); [ "$X" = "ver,cargar" ] && ok "acciones a medida guardadas ($X)" || bad "acciones" "$X"
 A1=$T/ck_a1; req $A1 POST /auth/login '{"username":"accuno","password":"prueba123"}' >/dev/null
@@ -225,7 +230,7 @@ AI=$(jget d.id)
 check "Administración: sin 'cumplir' no marca cumplido" 403 "$(req $A2 POST /administracion/items/$AI/cumplir '{}')"
 check "Administración: sin 'calendario' no toca feriados" 403 "$(req $A2 POST /administracion/feriados '{"fecha":"2026-12-24","nombre":"Prueba","tipo":"puente"}')"
 check "volver a las del nivel (sin acciones a medida)" 200 "$(req $A PATCH /users/$(req $A GET /users >/dev/null; jget "d.find(u=>u.username==='accuno').id") '{"permissions":{"guardias":"ver"},"acciones":{}}')"
-X=$(jget "d.acciones.guardias.join(',')"); [ "$X" = "ver,estadisticas,exportar" ] && ok "vuelve a las típicas de Ver ($X)" || bad "nivel" "$X"
+X=$(jget "d.acciones.guardias.join(',')"); [ "$X" = "ver,registro,estadisticas,exportar" ] && ok "vuelve a las típicas de Ver ($X)" || bad "nivel" "$X"
 check "perfil con acciones a medida" 201 "$(req $A POST /users/perfiles '{"nombre":"Carga sin copiar","permisos":{"guardias":"editar"},"acciones":{"guardias":["ver","cargar"]}}')"
 PA=$(jget d.id); X=$(jget "d.acciones.guardias.join(',')"); [ "$X" = "ver,cargar" ] && ok "el perfil guarda sus acciones ($X)" || bad "perfil acciones" "$X"
 check "persona con ese perfil" 201 "$(req $A POST /users "{\"name\":\"Acc Tres\",\"username\":\"acctres\",\"password\":\"prueba123\",\"perfilId\":$PA}")"

@@ -434,6 +434,19 @@ function Protected({ children, user, allowFirstAccess = false }: { children: Rea
   return <>{children}</>;
 }
 
+/**
+ * Quien no tiene «Inicio» (ej. un usuario que solo ve el calendario de guardias en una pantalla fija) entra directo a
+ * su primer módulo en vez de a la pantalla de inicio.
+ */
+function InicioOPrimerModulo({ user, children }: { user?: { role?: string; modules?: string[] }; children: ReactNode }) {
+  const [, setLocation] = useLocation();
+  const destino = user && user.role !== 'superadmin' && !user.modules?.includes('dashboard')
+    ? navItems.find((i) => i.href !== '/dashboard' && i.href !== '/usuarios' && user.modules?.includes(i.href.slice(1)))?.href
+    : undefined;
+  useEffect(() => { if (destino) setLocation(destino, { replace: true }); }, [destino, setLocation]);
+  return destino ? null : <>{children}</>;
+}
+
 function Router() {
   const [location] = useLocation();
   const currentUser = useCurrentUserSafe(location !== '/' && location !== '/sign-in' && location !== '/cancelar-agenda');
@@ -442,7 +455,7 @@ function Router() {
     <Route path="/sign-in"><LoginPage /></Route>
     <Route path="/"><LoginPage /></Route>
     <Route path="/primer-acceso"><Protected user={shellUser} allowFirstAccess><FirstAccessPage user={shellUser || {}} /></Protected></Route>
-    <Route path="/dashboard"><Protected user={shellUser}><Shell user={shellUser}><InicioPage /></Shell></Protected></Route>
+    <Route path="/dashboard"><Protected user={shellUser}><InicioOPrimerModulo user={shellUser}><Shell user={shellUser}><InicioPage /></Shell></InicioOPrimerModulo></Protected></Route>
     <Route path="/administracion"><Protected user={shellUser}><Shell user={shellUser}><AdministracionPage /></Shell></Protected></Route>
     <Route path="/liquidacion"><Protected user={shellUser}><Shell user={shellUser}><Proximamente titulo="Liquidación" icono={FileText} resumen="Un espacio para centralizar el seguimiento de las liquidaciones del sanatorio." ideas={["Seguimiento de liquidaciones por período y obra social", "Estados y responsables de cada liquidación", "Vínculo con los vencimientos de Administración"]} /></Shell></Protected></Route>
     <Route path="/guardias"><Protected user={shellUser}><Shell user={shellUser}><GuardiasMedicasPage /></Shell></Protected></Route>

@@ -9,7 +9,8 @@ export const ACCIONES: Record<string, Accion[]> = {
   dashboard: [{ key: "ver", nivel: "ver" }],
   liquidacion: [{ key: "ver", nivel: "ver" }],
   guardias: [
-    { key: "ver", nivel: "ver" }, // calendario, registro, quién está de guardia
+    { key: "ver", nivel: "ver" }, // calendario y quién está de guardia (lo mínimo: ej. una pantalla fija en el sector)
+    { key: "registro", nivel: "ver" }, // solapa Registro: tabla del mes y búsqueda por profesional
     { key: "estadisticas", nivel: "ver" },
     { key: "exportar", nivel: "ver" }, // CSV e imprimir
     { key: "cargar", nivel: "editar" }, // cargar y modificar guardias
