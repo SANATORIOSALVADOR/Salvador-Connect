@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Copy, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { avisar, confirmar } from "@/components/feedback";
 import { GRUPOS, LEVEL_COLOR, LEVEL_LABEL, modulosDe } from "@/lib/permisos";
-import { AccesosEditor } from "./AccesosEditor";
+import { PermisosEditor } from "./PermisosEditor";
 import { accesosDePerfil, api, type Accesos, type Perfil } from "./api";
 import type { Datos, Nav } from "./Configuracion";
 import { ResumenAccesos } from "./Resumen";
@@ -156,12 +156,12 @@ function EditorPerfil({ perfil, base, datos, recargar, nav }: { perfil: Perfil |
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: "accesos", label: "Accesos" },
+          { value: "accesos", label: "Permisos" },
           { value: "resumen", label: "Qué puede hacer" },
           ...(perfil ? [{ value: "personas" as const, label: `Personas (${gente.length})` }] : []),
         ]}
       />
-      {tab === "accesos" && <AccesosEditor valor={a} onChange={setA} modo="perfil" sectores={datos.sectores} desactivados={datos.modulos.desactivados} />}
+      {tab === "accesos" && <PermisosEditor valor={a} onChange={setA} modo="perfil" sectores={datos.sectores} desactivados={datos.modulos.desactivados} />}
       {tab === "resumen" && <ResumenAccesos accesos={a} sectores={datos.sectores} desactivados={datos.modulos.desactivados} modo="perfil" />}
       {tab === "personas" &&
         (gente.length === 0 ? (

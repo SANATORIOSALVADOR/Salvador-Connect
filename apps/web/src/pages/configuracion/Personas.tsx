@@ -3,7 +3,7 @@ import { Check, Copy, Eye, KeyRound, Plus, Power, Search, ShieldCheck, Trash2, U
 import { avisar, confirmar } from "@/components/feedback";
 import { GRUPOS, LEVEL_COLOR, LEVEL_LABEL, MODULES, modulosDe } from "@/lib/permisos";
 import { Modal } from "../administracion/ui";
-import { AccesosEditor } from "./AccesosEditor";
+import { PermisosEditor } from "./PermisosEditor";
 import {
   ESTADO_PERSONA,
   accesosDePerfil,
@@ -398,7 +398,7 @@ function Ficha({ persona, datos, recargar, onClose, nav }: { persona: Persona; d
   return (
     <Panel
       onClose={() => void cerrar()}
-      ancho={860}
+      ancho={1000}
       titulo={
         <div className="cfg-ficha-cab">
           <Avatar nombre={persona.name} tam={52} apagado={!persona.active} />
@@ -437,7 +437,7 @@ function Ficha({ persona, datos, recargar, onClose, nav }: { persona: Persona; d
         onChange={setTab}
         tabs={[
           { value: "resumen", label: "Qué puede hacer" },
-          { value: "accesos", label: <>Accesos{excepciones > 0 && <span className="cfg-tab-n">{excepciones}</span>}</> },
+          { value: "accesos", label: <>Permisos{excepciones > 0 && <span className="cfg-tab-n">{excepciones}</span>}</> },
           { value: "datos", label: "Datos de la cuenta" },
           { value: "actividad", label: "Actividad" },
         ]}
@@ -464,7 +464,7 @@ function Ficha({ persona, datos, recargar, onClose, nav }: { persona: Persona; d
             <div className="cfg-opciones">
               {(
                 [
-                  ["usuario", "Usuario", "Ve solo los módulos que le des, con el nivel que elijas."],
+                  ["usuario", "Usuario", "Entra solo a los módulos y solapas que le habilites, y hace solo lo que le permitas."],
                   ["superadmin", "Superadmin", "Acceso total y administra Configuración. Reservalo para Sistemas."],
                 ] as const
               ).map(([v, t, txt]) => (
@@ -477,20 +477,16 @@ function Ficha({ persona, datos, recargar, onClose, nav }: { persona: Persona; d
           </div>
           {d.role === "usuario" && (
             <>
-              <div>
-                <div className="cfg-bloque-tit">Perfil</div>
-                <div className="cfg-opciones">
-                  {perfiles.map((p) => (
-                    <button key={p.id} type="button" className={`cfg-opcion${d.perfilId === p.id ? " on" : ""}`} onClick={() => elegirPerfil(p.id)} aria-pressed={d.perfilId === p.id}>
-                      <strong>{p.nombre}</strong>
-                      <span>{p.descripcion || `${Object.keys(p.permisos).length} módulo${Object.keys(p.permisos).length === 1 ? "" : "s"}`} · {p.usuarios} persona{p.usuarios === 1 ? "" : "s"}</span>
-                    </button>
-                  ))}
-                  <button type="button" className={`cfg-opcion${d.perfilId === null ? " on" : ""}`} onClick={() => elegirPerfil(null)} aria-pressed={d.perfilId === null}>
-                    <strong>Sin perfil</strong>
-                    <span>Accesos armados a mano solo para esta persona.</span>
-                  </button>
-                </div>
+              <div className="perm-base">
+                <label>
+                  <span className="cfg-bloque-tit">Partir de un perfil (opcional)</span>
+                  <select value={d.perfilId ?? ""} onChange={(e) => elegirPerfil(e.target.value ? Number(e.target.value) : null)}>
+                    <option value="">Sin perfil: permisos propios de esta persona</option>
+                    {perfiles.map((p) => (
+                      <option key={p.id} value={p.id}>{p.nombre} · {p.usuarios} persona{p.usuarios === 1 ? "" : "s"}</option>
+                    ))}
+                  </select>
+                </label>
                 {d.perfilId === null &&
                   (nuevoPerfil === null ? (
                     <button type="button" className="cfg-link" style={{ marginTop: 8 }} onClick={() => setNuevoPerfil("")}>
@@ -503,9 +499,9 @@ function Ficha({ persona, datos, recargar, onClose, nav }: { persona: Persona; d
                       <button type="button" className="btn btn-quiet" onClick={() => setNuevoPerfil(null)}>Cancelar</button>
                     </div>
                   ))}
-                {perfil && <p style={{ ...MUTED, margin: "8px 0 0" }}>Lo que cambies abajo queda como <strong>excepción</strong> solo para esta persona; el resto se actualiza con el perfil.</p>}
+                {perfil && <p style={{ ...MUTED, margin: "6px 0 0" }}>Toma los permisos de «{perfil.nombre}». Lo que cambies abajo queda solo para esta persona; el resto se actualiza si cambia el perfil.</p>}
               </div>
-              <AccesosEditor valor={a} onChange={setA} modo="persona" perfil={perfil} sectores={sectores} desactivados={datos.modulos.desactivados} />
+              <PermisosEditor valor={a} onChange={setA} modo="persona" perfil={perfil} sectores={sectores} desactivados={datos.modulos.desactivados} />
             </>
           )}
         </div>
@@ -797,7 +793,7 @@ function NuevaPersona({ datos, recargar, onClose, onAbrir }: { datos: Datos; rec
           {modo !== "superadmin" && (
             <>
               <div className="cfg-bloque-tit" style={{ marginTop: 4 }}>{modo === "perfil" ? "Accesos (podés ajustar alguno como excepción)" : "Accesos"}</div>
-              <AccesosEditor valor={a} onChange={setA} modo="persona" perfil={perfil} sectores={sectores} desactivados={datos.modulos.desactivados} />
+              <PermisosEditor valor={a} onChange={setA} modo="persona" perfil={perfil} sectores={sectores} desactivados={datos.modulos.desactivados} />
             </>
           )}
         </div>

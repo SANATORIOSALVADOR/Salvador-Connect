@@ -13,10 +13,13 @@ description: Configuración → Usuarios y Sectores del Sanatorio del Salvador �
     `&nueva=1`, `&modulo=`). Alias viejos: `usuarios` → personas, `historial` → auditoria.
   - `Personas.tsx`: lista con filtros rápidos (sin perfil, primer acceso, por vencer…), filtro por perfil y por módulo,
     **acciones en lote** (asignar perfil, activar/desactivar); **ficha** en panel lateral con pestañas «Qué puede hacer»
-    (permisos efectivos, vista previa de cambios), «Accesos», «Datos de la cuenta», «Actividad»; **alta guiada** en 3 pasos
-    con credenciales para copiar y entregar.
-  - `AccesosEditor.tsx`: editor por módulo agrupado como el menú (`GRUPOS` en `lib/permisos.ts`: General, Operación,
-    Medical, Próximamente), nivel en botones, sectores, acciones a medida, temporarios, excepciones al perfil.
+    (permisos efectivos, vista previa de cambios), «Permisos», «Datos de la cuenta», «Actividad»; **alta guiada** en 3 pasos
+    con credenciales para copiar y entregar. El perfil es opcional (desplegable «Partir de un perfil»).
+  - `PermisosEditor.tsx`: editor en dos columnas — izquierda los módulos (agrupados como el menú) con interruptor y
+    resumen; derecha el módulo elegido: «Puede entrar», **solapas** con interruptor (la principal fija) y dentro sus
+    **acciones** (con requisitos), atajos (solo la principal / consultar todo / consultar y cargar / todo), sectores,
+    permiso temporario y «volver a lo del perfil». No muestra niveles: el nivel que guarda la API se deduce de lo tildado
+    (`conAcciones`). Dar acceso a un módulo arranca con lo mínimo (solo la solapa principal, consulta).
   - `Resumen.tsx` («Qué puede hacer»), `Perfiles.tsx` (tarjetas + editor con personas vinculadas y duplicar),
     `Matriz.tsx` (personas × módulos, exporta Excel), `Modulos.tsx`, `Sectores.tsx`, `Etiquetas.tsx`, `Auditoria.tsx`.
   - `api.ts`: tipos y lógica pura (aplicar perfil, excepciones, cuerpo del PATCH). `ui.tsx`: piezas visuales.
