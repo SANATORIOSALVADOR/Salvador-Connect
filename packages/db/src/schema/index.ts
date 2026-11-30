@@ -133,6 +133,8 @@ export const profesionalesTable = pgTable("profesionales", {
   nameKey: text("name_key").notNull().unique(),
   matricula: text("matricula").notNull().default(""),
   especialidad: text("especialidad").notNull().default(""),
+  // Legajo del reloj de fichaje (Control horario, migración 0017).
+  legajo: text("legajo").notNull().default(""),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -158,6 +160,48 @@ export const guardiasTable = pgTable("guardias", {
   tagColor: text("tag_color").notNull().default(""),
   createdByUserId: integer("created_by_user_id").references(() => usersTable.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ===== Guardias → Control horario (migración 0017) =====
+
+/** Cada Excel del reloj importado. */
+export const guardiaFichajeImportacionesTable = pgTable("guardia_fichaje_importaciones", {
+  id: serial("id").primaryKey(),
+  archivo: text("archivo").notNull().default(""),
+  area: text("area").notNull().default(""),
+  desde: date("desde", { mode: "string" }).notNull(),
+  hasta: date("hasta", { mode: "string" }).notNull(),
+  personas: integer("personas").notNull().default(0),
+  fichajes: integer("fichajes").notNull().default(0),
+  importadoPorId: integer("importado_por_id").references(() => usersTable.id),
+  importadoPor: text("importado_por").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Un fichaje del reloj: entrada + duración (la salida puede caer otro día). */
+export const guardiaFichajesTable = pgTable("guardia_fichajes", {
+  id: serial("id").primaryKey(),
+  importacionId: integer("importacion_id").references(() => guardiaFichajeImportacionesTable.id, { onDelete: "cascade" }),
+  legajo: text("legajo").notNull(),
+  nombre: text("nombre").notNull().default(""),
+  profesionalId: integer("profesional_id").references(() => profesionalesTable.id),
+  fecha: date("fecha", { mode: "string" }).notNull(),
+  entrada: text("entrada"),
+  salida: text("salida"),
+  minutos: integer("minutos"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Diferencia justificada de un día de una persona. */
+export const guardiaJustificacionesTable = pgTable("guardia_justificaciones", {
+  id: serial("id").primaryKey(),
+  profesionalId: integer("profesional_id")
+    .notNull()
+    .references(() => profesionalesTable.id, { onDelete: "cascade" }),
+  fecha: date("fecha", { mode: "string" }).notNull(),
+  nota: text("nota").notNull(),
+  por: text("por").notNull().default(""),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 /** Franja horaria que un sector necesita cubierta. dow: 0 = domingo … 6 = sábado. */

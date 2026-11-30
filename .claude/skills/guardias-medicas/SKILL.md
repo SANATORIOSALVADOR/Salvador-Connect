@@ -32,7 +32,19 @@ Ver quién está de guardia por día/sector y cargar registros con horario.
 2. **Carga nueva** — formulario; mantiene sector y horario para cargar la siguiente
 3. **Registro** — tabla del mes, CSV, copiar semana / mes anterior, historial de cambios
 4. **Estadísticas** — productividad: horas activas / pasivas, nocturnas, extras, reemplazos, % del horario requerido cubierto
-5. **Configuración** (Control total) — sectores que participan y su horario requerido (solo en sus sectores a cargo)
+5. **Control horario** (permiso propio, para liquidación) — `pages/guardias/ControlHorario.tsx`, lectura del Excel en
+   `pages/guardias/reloj.ts`, API `routes/control-horario.ts` (`/api/control-horario`), lógica pura `lib/control-horario.ts`.
+   - Se importa el Excel del reloj (reporte por día: Entrada / Salida / Total Hs.; las columnas se ubican por encabezado,
+     los días pueden traer «Feriado» o dos pares). Se guarda en `guardia_fichajes` (+ `guardia_fichaje_importaciones`);
+     reimportar el mismo período reemplaza (no duplica). Histórico por mes; un archivo se puede borrar.
+   - Personas: se vinculan por `profesionales.legajo`; la primera vez por nombre (palabras en común, único) o a mano.
+   - Comparación por horario (no por día): el fichaje va a la guardia cuya entrada cae entre 3 h antes del inicio y el
+     fin. Pasivas no se controlan. Tolerancia en `app_settings["control_horario"]` (10 min por defecto).
+     Estados: cumplió · faltan · de más · sin fichaje · fichó sin guardia (horas aparte, `fueraMin`) · falta salida.
+   - Justificación por persona y día (`guardia_justificaciones`): no suma a faltante / de más. Exporta Excel (resumen
+     por persona, detalle por día, sin vincular, información).
+   - Acciones: `control` (ver y exportar), `control_importar` (importar, vincular, tolerancia), `control_justificar`.
+6. **Configuración** (Control total) — sectores que participan y su horario requerido (solo en sus sectores a cargo)
    y datos de profesionales. **Crear** sectores y etiquetas es del superadmin, en Configuración del sistema.
 
 Estilos de estado en línea: el CSS del build fija `background` / `border` de `.gm-cell` con `!important`

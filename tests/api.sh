@@ -646,6 +646,33 @@ check "reabrir la aceptada" 200 "$(req $A POST /cancelaciones/$ID1/reabrir '{}')
 check "eliminar (control total)" 204 "$(req $A DELETE /cancelaciones/$ID2)"
 check "ya no existe" 404 "$(req $A GET /cancelaciones/$ID2)"
 
+echo "== Guardias → Control horario"
+check "solo calendario no ve el control horario" 403 "$(req $SC GET /control-horario)"
+check "guardia activa para comparar" 201 "$(req $A POST /guardias "{\"sectorId\":$GC,\"date\":\"2026-10-05\",\"startTime\":\"08:00\",\"endTime\":\"14:00\",\"professionalName\":\"Reloj Prueba Uno\"}")"
+check "guardia pasiva" 201 "$(req $A POST /guardias "{\"sectorId\":$GC,\"date\":\"2026-10-06\",\"startTime\":\"08:00\",\"endTime\":\"20:00\",\"professionalName\":\"Reloj Prueba Uno\",\"modality\":\"pasiva\"}")"
+FICH='[{"legajo":"9001","nombre":"Prueba Uno Reloj","fecha":"2026-10-05","entrada":"07:52","salida":"12:00","minutos":248},{"legajo":"9001","nombre":"Prueba Uno Reloj","fecha":"2026-10-07","entrada":"08:00","salida":"16:00","minutos":480},{"legajo":"9002","nombre":"Persona Ajena","fecha":"2026-10-05","entrada":"08:00","salida":"10:00","minutos":120}]'
+check "importar fichajes" 201 "$(req $A POST /control-horario/importar "{\"archivo\":\"prueba.xlsx\",\"area\":\"PRUEBA\",\"filas\":$FICH}")"
+[ "$(jget "d.fichajes===3&&d.vinculadas===1&&d.sinVincular===1")" = "true" ] && ok "vincula por nombre y deja 1 sin vincular" || bad "importar" "$(body)"
+check "comparativa del mes" 200 "$(req $A GET '/control-horario?mes=2026-10')"
+P1="d.personas.find(p=>p.nombre==='Reloj Prueba Uno')"
+[ "$(jget "$P1.legajo==='9001'&&$P1.filas.find(f=>f.fecha==='2026-10-05').estado==='faltan'&&$P1.filas.find(f=>f.fecha==='2026-10-05').faltaMin===120&&$P1.filas.find(f=>f.fecha==='2026-10-05').extraMin===0")" = "true" ] && ok "se fue 2 h antes: faltan 2:00 (entrar 8 min antes no cuenta)" || bad "faltan" "$(body | head -c 600)"
+[ "$(jget "$P1.filas.find(f=>f.fecha==='2026-10-06').estado==='pasiva'&&$P1.filas.find(f=>f.fecha==='2026-10-07').estado==='sin_guardia'&&$P1.totales.fueraMin===480")" = "true" ] && ok "pasiva no se controla; fichaje sin guardia aparte" || bad "pasiva/sin guardia" "$(body | head -c 600)"
+[ "$(jget "d.sinVincular.length===1&&d.sinVincular[0].legajo==='9002'&&d.meses.includes('2026-10')&&d.toleranciaMin===10")" = "true" ] && ok "sin vincular, meses del histórico y tolerancia" || bad "datos mes" "$(body | head -c 400)"
+PID=$(jget "$P1.profesionalId")
+check "justificar sin permiso (solo calendario)" 403 "$(req $SC PUT /control-horario/justificar "{\"profesionalId\":$PID,\"fecha\":\"2026-10-05\",\"nota\":\"x\"}")"
+check "justificar la diferencia" 200 "$(req $A PUT /control-horario/justificar "{\"profesionalId\":$PID,\"fecha\":\"2026-10-05\",\"nota\":\"Cambio autorizado\"}")"
+check "justificada no suma faltante" 200 "$(req $A GET '/control-horario?mes=2026-10')"; [ "$(jget "$P1.totales.faltaMin===0&&$P1.filas.find(f=>f.fecha==='2026-10-05').justificada")" = "true" ] && ok "faltante en 0 y marcada" || bad "justificada" "$(body | head -c 400)"
+check "tolerancia inválida" 400 "$(req $A PUT /control-horario/config '{"toleranciaMin":500}')"
+check "tolerancia 0" 200 "$(req $A PUT /control-horario/config '{"toleranciaMin":0}')"
+check "con tolerancia 0 cuenta los minutos de antes" 200 "$(req $A GET '/control-horario?mes=2026-10')"; [ "$(jget "$P1.filas.find(f=>f.fecha==='2026-10-05').extraMin===8")" = "true" ] && ok "entró 8 min antes = 0:08 de más" || bad "tolerancia" "$(body | head -c 400)"
+check "volver a tolerancia 10" 200 "$(req $A PUT /control-horario/config '{"toleranciaMin":10}')"
+check "reimportar el mismo archivo" 201 "$(req $A POST /control-horario/importar "{\"archivo\":\"prueba.xlsx\",\"filas\":$FICH}")"
+IMP=$(jget d.importacion.id)
+check "no duplica" 200 "$(req $A GET '/control-horario?mes=2026-10')"; [ "$(jget "$P1.filas.filter(f=>f.reloj).length===2&&d.importaciones.length===2")" = "true" ] && ok "mismos fichajes, 2 archivos en el historial" || bad "duplica" "$(body | head -c 400)"
+check "vincular el legajo suelto" 200 "$(req $A POST /control-horario/vincular "{\"legajo\":\"9002\",\"profesionalId\":$PID}")"
+check "borrar un archivo importado" 204 "$(req $A DELETE /control-horario/importaciones/$IMP)"
+check "sin ese archivo ya no hay fichajes" 200 "$(req $A GET '/control-horario?mes=2026-10')"; [ "$(jget "$P1.filas.find(f=>f.fecha==='2026-10-05').estado==='sin_fichaje'")" = "true" ] && ok "la guardia queda sin fichaje" || bad "borrar import" "$(body | head -c 400)"
+
 echo "== Configuración → Módulos"
 check "estado de los módulos" 200 "$(req $V GET /modulos)"; [ "$(jget "d.desactivados.length===0&&d.noDesactivables.includes('dashboard')")" = "true" ] && ok "todos activos" || bad "modulos" "$(body)"
 check "no superadmin no desactiva módulos" 403 "$(req $V PUT /modulos/cancelaciones '{"activo":false}')"

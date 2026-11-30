@@ -22,7 +22,7 @@ Nombre en UI: **Sanatorio del Salvador** (nunca “Sanatorio Salvador” ni solo
 | Módulo | Estado | Notas |
 |--------|--------|--------|
 | **Administración** | Activo / prioritario | Agenda, fiscal (calendario oficial + estimadas), cheques, documentos, tareas, recurrentes, contactos |
-| **Medical → Guardias Médicas** | Activo / prioritario | Grupo «Medical» del menú (con Cancelaciones Médicos). Calendario + carga; campos: Sector, Fecha, Inicio, Fin, Modalidad (activa/pasiva). Sin “turno” ni “tipo” |
+| **Medical → Guardias Médicas** | Activo / prioritario | Grupo «Medical» del menú (con Cancelaciones Médicos). Calendario + carga; campos: Sector, Fecha, Inicio, Fin, Modalidad (activa/pasiva). Sin “turno” ni “tipo”. Solapa **Control horario** (reloj de fichaje vs. guardias, para liquidación) |
 | **Medical → Cancelaciones Médicos** | Activo | Pedidos de cancelación de agenda de consultorio por QR (formulario público `/cancelar-agenda`, trámite CAN-0001 + DNI), regla de 15 días hábiles. Quien recibe: nueva → análisis → aceptar / rechazar → **enviar a Central con nota interna**. Sin adjuntos. Skill `.claude/skills/cancelaciones/SKILL.md` |
 | **Medical → Central de Turnos** | Activo | Módulo propio (`turnos`, ruta `/turnos`): recibe las enviadas, cancela la agenda en el sistema de agendas y **confirma**; puede devolver. Misma skill |
 | **Configuración** | Activo (rediseñada oct-2026) | Menú lateral: **Accesos** (Personas con ficha y alta guiada, Perfiles, Matriz de accesos) · **Estructura** (Sectores, Módulos: activar/desactivar para todos) · Etiquetas de Guardias · **Sistema** (Apariencia, Auditoría). Código en `apps/web/src/pages/configuracion/`. Solo superadmin |

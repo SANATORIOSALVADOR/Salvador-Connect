@@ -14,6 +14,7 @@ import instructivosRouter from "./instructivos";
 import sectoresRouter from "./sectores";
 import cancelacionesRouter from "./cancelaciones";
 import modulosRouter from "./modulos";
+import controlHorarioRouter from "./control-horario";
 
 const router: IRouter = Router();
 
@@ -32,5 +33,6 @@ router.use(instructivosRouter);
 router.use(sectoresRouter);
 router.use(cancelacionesRouter);
 router.use(modulosRouter);
+router.use(controlHorarioRouter);
 
 export default router;

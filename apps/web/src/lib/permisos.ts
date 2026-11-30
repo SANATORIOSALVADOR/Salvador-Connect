@@ -130,6 +130,7 @@ export const SECCIONES: Record<string, Seccion[]> = {
     { key: "registro", label: "Registro", ayuda: "Tabla del mes, búsqueda por profesional e historial de cambios.", ver: "registro" },
     { key: "estadisticas", label: "Estadísticas", ayuda: "Productividad: horas activas, pasivas, nocturnas y reemplazos.", ver: "estadisticas" },
     { key: "configuracion", label: "Configuración del módulo", ayuda: "Horario requerido por sector y datos de los profesionales." },
+    { key: "control", label: "Control horario", ayuda: "Compara las horas de guardia con el reloj de fichaje (para liquidación). Histórico por mes.", ver: "control" },
   ],
   administracion: [
     { key: "resumen", label: "Resumen", ayuda: "La solapa principal (también la Guía de uso). Muestra solo lo de las solapas que ve.", ver: "ver" },
@@ -174,6 +175,9 @@ export const ACCIONES: Record<string, AccionDef[]> = {
     { key: "estadisticas", label: "Ver estadísticas de productividad", nivel: "ver", seccion: "estadisticas" },
     { key: "horarios", label: "Configurar los sectores que participan y su horario", nivel: "total", seccion: "configuracion" },
     { key: "profesionales", label: "Editar datos de los profesionales", nivel: "total", seccion: "configuracion" },
+    { key: "control", label: "Ver el control horario y exportarlo", nivel: "total", seccion: "control" },
+    { key: "control_importar", label: "Importar el Excel del reloj, vincular personas y fijar la tolerancia", nivel: "total", seccion: "control", requiere: ["control"] },
+    { key: "control_justificar", label: "Justificar diferencias", nivel: "total", seccion: "control", requiere: ["control"] },
   ],
   administracion: [
     { key: "ver", label: "Ver el resumen y la guía de uso", nivel: "ver", seccion: "resumen" },

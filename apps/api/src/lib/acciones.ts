@@ -22,6 +22,10 @@ export const ACCIONES: Record<string, Accion[]> = {
     { key: "estadisticas", nivel: "ver", seccion: "estadisticas" },
     { key: "horarios", nivel: "total", seccion: "configuracion" }, // qué sectores participan y su horario requerido
     { key: "profesionales", nivel: "total", seccion: "configuracion" }, // datos de los profesionales
+    // Control horario (para liquidación): guardias vs. reloj de fichaje.
+    { key: "control", nivel: "total", seccion: "control" },
+    { key: "control_importar", nivel: "total", seccion: "control", requiere: ["control"] }, // importar, vincular, tolerancia
+    { key: "control_justificar", nivel: "total", seccion: "control", requiere: ["control"] },
   ],
   administracion: [
     { key: "ver", nivel: "ver", seccion: "resumen" }, // Resumen y Guía de uso

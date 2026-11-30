@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { FormEvent, lazy, Suspense, useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { confirmar } from "@/components/feedback";
 import { imprimir } from "@/components/print-header";
 import { useApariencia } from "./shared/apariencia";
@@ -28,6 +28,8 @@ import {
   type Sector,
   type SectorConfig,
 } from "./guardias/logic";
+
+const ControlHorario = lazy(() => import("./guardias/ControlHorario"));
 
 const API = "/api";
 const MODALITIES = [
@@ -166,7 +168,7 @@ function TagFields({ form, setForm, etiquetas }: { form: FormState; setForm: (f:
 
 export default function GuardiasMedicas() {
   const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
-  const [tab, setTab] = useState<"calendario" | "carga" | "registro" | "stats" | "config">(() => (params?.get("buscar") ? "registro" : params?.get("nueva") ? "carga" : "calendario"));
+  const [tab, setTab] = useState<"calendario" | "carga" | "registro" | "stats" | "control" | "config">(() => (params?.get("buscar") ? "registro" : params?.get("nueva") ? "carga" : "calendario"));
   const [statsFilterSector, setStatsFilterSector] = useState("");
   const [statsFilterPerson, setStatsFilterPerson] = useState("");
   const [historialSearch, setHistorialSearch] = useState(() => params?.get("buscar") ?? "");
@@ -233,7 +235,7 @@ export default function GuardiasMedicas() {
       const acc =
         me.acciones?.guardias ??
         (levelRank(me, "guardias") >= 3
-          ? ["ver", "registro", "estadisticas", "exportar", "cargar", "copiar", "historial", "eliminar", "horarios", "profesionales"]
+          ? ["ver", "registro", "estadisticas", "exportar", "cargar", "copiar", "historial", "eliminar", "horarios", "profesionales", "control", "control_importar", "control_justificar"]
           : levelRank(me, "guardias") >= 2
             ? ["ver", "registro", "estadisticas", "exportar", "cargar", "copiar", "historial"]
             : ["ver", "registro", "estadisticas", "exportar"]);
@@ -513,6 +515,7 @@ export default function GuardiasMedicas() {
     ...(canWrite ? [["carga", "Carga nueva"]] : []),
     ...(puede("registro") ? [["registro", "Registro"]] : []),
     ...(puede("estadisticas") ? [["stats", "Estadísticas"]] : []),
+    ...(puede("control") ? [["control", "Control horario"]] : []),
     ...(puede("horarios") || puede("profesionales") ? [["config", "Configuración"]] : []),
   ] as [typeof tab, string][];
 
@@ -1241,6 +1244,12 @@ export default function GuardiasMedicas() {
             </div>
           </div>
         </div>
+      )}
+
+      {tab === "control" && puede("control") && (
+        <Suspense fallback={<div className="skeleton" style={{ height: 200 }} />}>
+          <ControlHorario puede={{ importar: puede("control_importar"), justificar: puede("control_justificar") }} />
+        </Suspense>
       )}
 
       {tab === "config" && (puede("horarios") || puede("profesionales")) && (
