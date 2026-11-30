@@ -18,3 +18,4 @@ estado/mantenimiento.json
 
 # Registro de actualizaciones del servidor (scripts/actualizar.sh)
 actualizaciones.log
+.version-instalada

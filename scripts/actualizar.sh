@@ -38,19 +38,25 @@ if [ -z "${ACTUALIZAR_SEGUNDA_VUELTA:-}" ]; then
   ANTES="$(git_ rev-parse --short HEAD)"
   git_ fetch --quiet origin || fallar "no se pudo conectar con GitHub (¿hay internet en el servidor?)"
   RAMA="$(git_ rev-parse --abbrev-ref HEAD)"; [ "$RAMA" = "HEAD" ] && RAMA="main"
-  if [ "$ANTES" = "$(git_ rev-parse --short "origin/$RAMA")" ]; then
-    ok "Ya está actualizado: no hay cambios nuevos."
-    exit 0
+  if [ "$ANTES" != "$(git_ rev-parse --short "origin/$RAMA")" ]; then
+    git_ log --format='    • %s' "HEAD..origin/$RAMA" | head -20
+    git_ reset --quiet --hard "origin/$RAMA" || fallar "no se pudieron aplicar los cambios"
+    # Seguir con la versión recién bajada de este mismo script.
+    export ACTUALIZAR_SEGUNDA_VUELTA=1 ANTES
+    exec bash "$DIR/scripts/actualizar.sh"
   fi
-  git_ log --format='    • %s' "HEAD..origin/$RAMA" | head -20
-  git_ reset --quiet --hard "origin/$RAMA" || fallar "no se pudieron aplicar los cambios"
-  # Seguir con la versión recién bajada de este mismo script.
-  export ACTUALIZAR_SEGUNDA_VUELTA=1 ANTES
-  exec bash "$DIR/scripts/actualizar.sh"
 fi
 
+# Lo que importa es la versión que está corriendo (no la del código): si alguien hizo «git pull» a mano, el código
+# puede estar al día y el sistema no. Se anota en .version-instalada al terminar bien.
+INSTALADA="$(cat "$DIR/.version-instalada" 2>/dev/null || true)"
 DESPUES="$(git_ rev-parse --short HEAD)"
-ok "Código en la versión $DESPUES"
+if [ "$INSTALADA" = "$DESPUES" ]; then
+  ok "Ya está actualizado: la versión $DESPUES está instalada y no hay cambios nuevos."
+  exit 0
+fi
+ok "Código en la versión $DESPUES${INSTALADA:+ (instalada: $INSTALADA)}"
+ANTES="${ANTES:-${INSTALADA:-?}}"
 
 paso "Reconstruyendo web y API (puede tardar unos minutos)"
 INICIO="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -68,6 +74,7 @@ if curl -fs -m 5 -o /dev/null "http://127.0.0.1:${WEB_BIND##*:}/"; then ok "Web 
 MIG="$(docker compose logs --since "$INICIO" api 2>/dev/null | grep -o '"migracion":"[^"]*"' | cut -d'"' -f4 || true)"
 if [ -n "$MIG" ]; then ok "Base de datos actualizada:"; echo "$MIG" | sed 's/^/      • /'; fi
 
+echo "$DESPUES" > "$DIR/.version-instalada" 2>/dev/null || true
 anotar "OK ${ANTES:-?} → $DESPUES"
 echo
 echo "${VERDE}${NEGRITA}✅ Actualizado a la versión $DESPUES${NORMAL} — en las computadoras, recargá con Ctrl+F5."
