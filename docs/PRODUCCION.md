@@ -25,7 +25,21 @@ Eso crea `.env`, buildea, levanta Postgres + API + Web y aplica el schema.
   (pide la contraseña nueva por teclado).
 - Módulos: Resumen, Administración (Agenda), Usuarios operativos; resto accesible (placeholders Tramo 1)
 
-### 3. Comandos útiles
+### 3. Actualizar (un solo comando)
+
+```bash
+sudo bash ~/salvador-connect/scripts/actualizar.sh
+```
+
+Baja los cambios de GitHub, detecta qué cambió y reconstruye solo eso (web, API o ambos), reinicia, espera a que
+responda, muestra las migraciones de base aplicadas y termina con «✅ Actualizado a la versión …» (o «✘» con el
+error y el sistema anterior sigue funcionando). Si no hay nada nuevo, lo dice y no toca nada.
+
+- `--todo`: reconstruye web y API aunque no hayan cambiado. `--rapido`: usa la caché de Docker.
+- `sudo bash ~/salvador-connect/scripts/actualizar.sh --instalar-atajo` (una vez): después alcanza con `sudo actualizar`.
+- Registro de cada actualización: `actualizaciones.log` en la carpeta del sistema.
+
+### 4. Comandos útiles
 
 ```bash
 docker compose ps

@@ -72,10 +72,9 @@ pnpm run dev:web
 pnpm run build
 pnpm run typecheck
 
-# Server Docker
-git fetch && git reset --hard origin/main
-docker compose build --no-cache web   # o api web
-docker compose up -d --force-recreate
+# Server Docker: actualizar (baja de GitHub, reconstruye solo lo que cambió, espera y resume)
+sudo bash ~/salvador-connect/scripts/actualizar.sh      # o «sudo actualizar» si se instaló el atajo
+sudo bash ~/salvador-connect/scripts/actualizar.sh --todo   # reconstruir web y API igual
 ```
 
 ---
