@@ -72,9 +72,8 @@ pnpm run dev:web
 pnpm run build
 pnpm run typecheck
 
-# Server Docker: actualizar (baja de GitHub, reconstruye solo lo que cambió, espera y resume)
-sudo bash ~/salvador-connect/scripts/actualizar.sh      # o «sudo actualizar» si se instaló el atajo
-sudo bash ~/salvador-connect/scripts/actualizar.sh --todo   # reconstruir web y API igual
+# Server Docker: actualizar todo de un tirón (baja de GitHub, reconstruye web + API, verifica y resume)
+sudo bash ~/salvador-connect/scripts/actualizar.sh
 ```
 
 ---
