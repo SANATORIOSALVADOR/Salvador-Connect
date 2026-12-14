@@ -58,9 +58,19 @@ fi
 ok "Código en la versión $DESPUES${INSTALADA:+ (instalada: $INSTALADA)}"
 ANTES="${ANTES:-${INSTALADA:-?}}"
 
+# Disco: cada construcción deja restos de Docker. Se borran los que no usa ningún contenedor (ni de este sistema
+# ni de otros; nunca datos ni volúmenes) y, si igual queda poco lugar, no se construye: un disco lleno tira abajo
+# las bases de datos de todos los sistemas del servidor.
+limpiar_docker() { docker image prune -f >/dev/null 2>&1 || true; docker builder prune -f >/dev/null 2>&1 || true; }
+limpiar_docker
+LIBRE_GB="$(df -BG --output=avail "$DIR" | tail -1 | tr -dc '0-9')"
+if [ "${LIBRE_GB:-0}" -lt 5 ]; then
+  fallar "queda poco lugar en el disco (${LIBRE_GB:-0} GB libres, hacen falta 5). No se tocó nada. Ver: df -h / y sudo docker system df"
+fi
+
 paso "Reconstruyendo web y API (puede tardar unos minutos)"
 INICIO="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-docker compose build --no-cache api web || fallar "falló la construcción (el sistema anterior sigue funcionando)"
+docker compose build api web || fallar "falló la construcción (el sistema anterior sigue funcionando)"
 
 # Solo toca los contenedores de este sistema (db, api, web): nunca el nginx del servidor, puertos ni
 # contenedores de otros sistemas que corran en la misma máquina.
@@ -77,6 +87,7 @@ if curl -fs -m 5 -o /dev/null "http://127.0.0.1:${WEB_BIND##*:}/"; then ok "Web 
 MIG="$(docker compose logs --since "$INICIO" api 2>/dev/null | grep -o '"migracion":"[^"]*"' | cut -d'"' -f4 || true)"
 if [ -n "$MIG" ]; then ok "Base de datos actualizada:"; echo "$MIG" | sed 's/^/      • /'; fi
 
+limpiar_docker   # restos de esta construcción (la imagen anterior de web y API)
 echo "$DESPUES" > "$DIR/.version-instalada" 2>/dev/null || true
 anotar "OK ${ANTES:-?} → $DESPUES"
 echo
