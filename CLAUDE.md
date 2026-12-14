@@ -200,6 +200,5 @@ Skill: `.claude/skills/guardias-medicas/SKILL.md`
 | `docs/POSTGRES.md` | DB |
 | `docs/MIGRACIONES.md` | Migraciones automáticas (los backups los hace Sistemas con su programa) |
 | `docs/MANTENIMIENTO.md` | Pantallas de sistema caído / mantenimiento (`scripts/mantenimiento.sh`) |
-| `docs/NOMBRE_LOCAL.md` | Acceso por nombre (sanatorio.salvador.connect) |
 | `AGENTS.md` | Resumen corto para cualquier agente |
 | `.claude/skills/*/SKILL.md` | Procedimientos por dominio |

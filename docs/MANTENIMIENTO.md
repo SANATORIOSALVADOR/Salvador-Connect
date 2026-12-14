@@ -6,7 +6,7 @@
 |---|---|
 | **El API no responde** (contenedor `api` caído, error al arrancar, base caída) | Pantalla **«El sistema no está disponible en este momento»**. Reintenta sola (cada 10 s, después más espaciado) y vuelve al sistema apenas responde. |
 | **Mantenimiento prendido** (`bash scripts/mantenimiento.sh on`) | Pantalla **«Estamos haciendo mantenimiento»** con el aviso y la hora estimada. Se cierra sola cuando se apaga. Mientras tanto no se puede guardar nada. |
-| **La web entera caída** (por ejemplo, reconstruyendo el contenedor `web`) | Entrando por `http://sanatorio.salvador.connect`: la pantalla «no disponible» la da el nginx del servidor. Entrando por IP: si la PC ya usó el sistema (app instalable), abre la última copia y muestra la pantalla; si no, el navegador muestra su error. |
+| **La web entera caída** (por ejemplo, reconstruyendo el contenedor `web`) | Si la PC ya usó el sistema (app instalable), abre la última copia y muestra la pantalla; si no, el navegador muestra su error. |
 
 Quien ya estaba dentro del sistema ve la misma pantalla **encima** de lo que tenía abierto: cuando vuelve todo,
 desaparece y sigue en la misma pantalla (no lo manda al ingreso). Si se cortó la red y la PC tiene guardada la
@@ -42,5 +42,4 @@ bash scripts/mantenimiento.sh off
   y la página de mantenimiento). El API se resuelve al momento del pedido, así la web arranca aunque el API no esté.
 - Dentro de la app: `apps/web/src/lib/estado-sistema.ts` (vigila las respuestas de `/api`) y
   `apps/web/src/components/estado-sistema.tsx` (pantalla encima).
-- nginx del servidor (puerto 80): `scripts/configurar-nginx-host.sh` instala la página «no disponible» para cuando la web no responde.
 - Pruebas: `tests/nginx-estado.sh` (nginx real en Docker, corre en GitHub), `tests/sw.test.mjs`, `tests/web-logic.test.mjs`.

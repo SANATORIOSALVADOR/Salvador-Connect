@@ -538,7 +538,7 @@ check "PUT superadmin" 200 "$(req $A PUT /apariencia '{"subtitulo":"Pruebas","co
 check "logo inválido rechazado" 400 "$(req $A PUT /apariencia '{"logo":"data:text/html;base64,PGgxPg=="}')"
 
 echo "== Acceso por nombre"
-check "acceso público (sin sesión)" 200 "$(req $T/anon GET /acceso)"; [ "$(jget "Object.keys(d).sort().join(',')")" = "ip,ipUrl,nombre,siteUrl" ] && ok "devuelve siteUrl, nombre, ip e ipUrl" || bad "acceso" "$(body)"
+check "acceso público (sin sesión)" 200 "$(req $T/anon GET /acceso)"; [ "$(jget "Object.keys(d).sort().join(',')")" = "ip,ipUrl" ] && ok "devuelve ip e ipUrl (sin acceso por nombre)" || bad "acceso" "$(body)"
 
 echo "== Búsqueda, notificaciones y gráficos"
 check "buscar 'perez' (sin tilde)" 200 "$(req $A GET '/buscar?q=perez')"

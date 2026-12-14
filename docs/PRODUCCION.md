@@ -77,9 +77,10 @@ Misma estructura de repo; no hace falta reescribir el stack.
 | Postgres + migraciones | HTTPS / dominio |
 | Scripts deploy | Backups automatizados |
 
-## Entrar por nombre (sanatorio.salvador.connect)
+## Acceso
 
-Ver `docs/NOMBRE_LOCAL.md`: `bash scripts/configurar-nombre.sh` pasa la web al puerto 80 y levanta el DNS interno.
+Solo por IP y puerto: `http://172.20.1.134:8085` (el de `WEB_BIND`). El acceso por nombre
+(`sanatorio.salvador.connect`) se quitó en dic-2026.
 
 ## Pantallas de sistema caído y mantenimiento
 

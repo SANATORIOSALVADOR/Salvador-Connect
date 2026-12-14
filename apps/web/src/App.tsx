@@ -4,7 +4,6 @@ import { Buscador } from "@/components/buscador";
 import { Notificaciones } from "@/components/notificaciones";
 import { PasswordInput } from "@/components/password-input";
 import { FeedbackHost } from "@/components/feedback";
-import { AccesoNombre } from "@/components/acceso-nombre";
 import { EstadoSistemaHost } from "@/components/estado-sistema";
 import { MODULOS_PROXIMAMENTE, Proximamente } from "@/components/proximamente";
 import { guardarTema, useApariencia } from '@/pages/shared/apariencia';
@@ -474,7 +473,7 @@ function Router() {
 
 function App() {
   const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
-  return <WouterRouter base={basePath}><QueryClientProvider client={queryClient}><TooltipProvider><ErrorBoundary><Router /></ErrorBoundary><Toaster /><FeedbackHost /><AccesoNombre /><EstadoSistemaHost /></TooltipProvider></QueryClientProvider></WouterRouter>;
+  return <WouterRouter base={basePath}><QueryClientProvider client={queryClient}><TooltipProvider><ErrorBoundary><Router /></ErrorBoundary><Toaster /><FeedbackHost /><EstadoSistemaHost /></TooltipProvider></QueryClientProvider></WouterRouter>;
 }
 
 export default App;

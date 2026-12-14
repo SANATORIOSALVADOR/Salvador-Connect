@@ -61,7 +61,27 @@ ANTES="${ANTES:-${INSTALADA:-?}}"
 paso "Reconstruyendo web y API (puede tardar unos minutos)"
 INICIO="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 docker compose build --no-cache api web || fallar "falló la construcción (el sistema anterior sigue funcionando)"
-docker compose up -d || fallar "no se pudo reiniciar"
+
+# Se quitó el acceso por nombre (sanatorio.salvador.connect, dic-2026): se entra solo por IP.
+# Limpia lo que había instalado en el servidor (si ya no está, no hace nada).
+if [ -f .env ] && grep -qE '^(COMPOSE_PROFILES=dns|SITE_URL=|SITE_NAME=|DNS_UPSTREAM_)' .env; then
+  cp -p .env ".env.bak.$(date +%Y%m%d%H%M%S)"
+  grep -vE '^(COMPOSE_PROFILES=dns|SITE_URL=|SITE_NAME=|DNS_UPSTREAM_)' .env > .env.nuevo || true
+  cat .env.nuevo > .env && rm -f .env.nuevo   # cat conserva dueño y permisos del .env
+  ok "Quitado el acceso por nombre del .env (copia en .env.bak.*)"
+fi
+SITIOS=""
+for f in /etc/nginx/sites-enabled/salvador-connect.conf /etc/nginx/sites-available/salvador-connect.conf /etc/nginx/conf.d/salvador-connect.conf; do
+  if [ -e "$f" ] || [ -L "$f" ]; then rm -f "$f" && SITIOS=1; fi
+done
+if [ -n "$SITIOS" ]; then
+  rm -rf /var/www/salvador-connect-estado
+  if nginx -t >/dev/null 2>&1; then systemctl reload nginx 2>/dev/null || nginx -s reload 2>/dev/null || true; fi
+  ok "Quitado el sitio sanatorio.salvador.connect del nginx del servidor"
+fi
+
+# --remove-orphans: saca contenedores de servicios que ya no existen (ej. el DNS interno del acceso por nombre).
+docker compose up -d --remove-orphans || fallar "no se pudo reiniciar"
 
 paso "Esperando a que el sistema responda"
 leer_env() { grep -E "^$1=" .env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d "\"'" || true; }
